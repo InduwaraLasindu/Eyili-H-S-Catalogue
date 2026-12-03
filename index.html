@@ -8,7 +8,9 @@
   <title>Eyili H&amp;S — Product Catalogue</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23d72b20' d='M0 0h48v48H0z'/%3E%3Cpath fill='%23fff9ef' d='M10 9h25v7H18v5h14v7H18v5h17v7H10z'/%3E%3C/svg%3E">
   <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./theme.css">
   <script src="./app.js" type="module"></script>
 </head>
 <body>
@@ -44,6 +46,10 @@
           <button class="search-submit" type="submit"><span>Search</span><span data-icon="arrow"></span></button>
         </form>
         <p id="voice-status" class="voice-status" role="status" hidden></p>
+        <div class="voice-controls">
+          <button type="button" class="control" data-action="cancel-voice" hidden>Cancel listening</button>
+          <button type="button" class="control" data-action="review-voice" hidden>Review transcript</button>
+        </div>
         <div class="quick" aria-label="Suggested searches">
           <span>TRY</span>
           <button type="button" data-query="kettle">Kettle</button>
@@ -71,7 +77,10 @@
     <section id="browse" aria-labelledby="browse-title" tabindex="-1">
       <div class="browse-heading">
         <div><h2 id="browse-title">Browse products</h2><div class="heading-rule" aria-hidden="true"></div></div>
+        <div class="browse-actions">
+        <button type="button" class="control icon-control theme-button" data-action="theme" aria-label="Switch to dark mode">☾</button>
         <button type="button" class="control share-search" data-action="share-search" aria-label="Share search"><span data-icon="share"></span><span class="share-label">Share search</span></button>
+        </div>
       </div>
       <nav id="categories" aria-label="Product categories" class="categories"></nav>
       <div class="catalogue-layout">

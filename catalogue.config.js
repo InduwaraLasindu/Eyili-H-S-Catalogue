@@ -12,7 +12,7 @@ export const categories = {
 export const featured = ['076', '167', '056', '024', '034', '051', '080', '159', '029', '155', '091', '043'];
 export const pricePresets = [500, 1000, 2000];
 export const step = 12;
-export const originalBase = 'https://raw.githubusercontent.com/InduwaraLasindu/Eyili-H-S-Catalogue/a5b591abf8df0423d264c835f6827514bbc96ebc/';
+export const originalBase = 'https://raw.githubusercontent.com/InduwaraLasindu/Eyili-H-S-Catalogue/ea9edf096d1a55acf308062449fea7caefe65f3b/';
 
 export const featureRules = {
   'Rechargeable': /rechargeable|usb charging/,

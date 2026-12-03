@@ -1,3 +1,4 @@
+import { voiceCandidates } from './voice.js';
 import { categories, originalBase, pricePresets, step } from './catalogue.config.js';
 import { facetKeys, facets, matchesFilters, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js';
 
@@ -73,6 +74,14 @@ let facetValues = {};
 let dialogProduct = '';
 let toastTimer;
 let recognition;
+let voiceOptions = [];
+let lastVoiceQuery = '';
+let voiceSettings = { correction: true, review: false, speak: false, seconds: 12 };
+const themeMedia = matchMedia('(prefers-color-scheme: dark)');
+let themeChoice = 'system';
+try { themeChoice = localStorage.getItem('eyili:theme') || 'system'; }
+catch { /* Use system appearance when local storage is unavailable. */ }
+
 let scheduled;
 let rankedQuery;
 let rankedMatches = [];
@@ -343,9 +352,25 @@ function openComparison() {
     </div>`, '<button type="button" class="control" data-action="clear-comparison">Clear comparison</button><button type="button" class="control" data-action="close">Done</button>');
 }
 
+function updateTheme(choice = themeChoice) {
+  themeChoice = ['light', 'dark', 'system'].includes(choice) ? choice : 'system';
+  const dark = themeChoice === 'dark' || (themeChoice === 'system' && themeMedia.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const control = document.querySelector('[data-action="theme"]');
+  control.textContent = dark ? '☀' : '☾';
+  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  control.setAttribute('aria-label', label);
+  control.title = label;
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#211e19' : '#f2eddf';
+  try { localStorage.setItem('eyili:theme', themeChoice); }
+  catch { /* Keep the choice for this tab. */ }
+}
+themeMedia.addEventListener('change', () => { if (themeChoice === 'system') updateTheme(); });
+
 function openSettings() {
   openDialog('settings', 'Catalogue settings', `
     <div class="settings-form">
+      <label>Theme <select data-setting="theme">${Object.entries({system:'System',light:'Light',dark:'Dark'}).map(([key, name]) => selectedOption(key, name, themeChoice)).join('')}</select></label>
       <label>Product view <select data-setting="view">${selectedOption('grid', 'Grid', state.view)}${selectedOption('list', 'List', state.view)}</select></label>
       <label>Grid spacing <select data-setting="density">${selectedOption('comfortable', 'Comfortable', state.density)}${selectedOption('compact', 'Compact', state.density)}</select></label>
       <label>Voice language <select data-setting="lang">${Object.entries(languages).map(([value, title]) => selectedOption(value, title, state.lang)).join('')}</select></label>
@@ -405,6 +430,33 @@ function voiceStatus(message) {
   $('voice-status').hidden = !message;
 }
 
+function applyVoiceResult(query, choice) {
+  const value = query.trim().slice(0, 200);
+  if (!value) return;
+  if (dialog.open && dialog.dataset.kind === 'voice-review') dialog.close();
+  lastVoiceQuery = value;
+  applyQuery(value, true);
+  if (choice && choice.raw.toLowerCase() !== value.toLowerCase()) {
+    voiceStatus('Heard “' + choice.raw + '”. Searched for “' + value + '”.');
+  } else voiceStatus('Heard “' + value + '”.');
+  if (voiceSettings.speak && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+    speechSynthesis.cancel();
+    const speech = new SpeechSynthesisUtterance(results.length + ' products found.');
+    speech.lang = state.lang;
+    speechSynthesis.speak(speech);
+  }
+}
+
+function reviewVoice() {
+  if (!voiceOptions.length) return;
+  openDialog('voice-review', 'Review voice search',
+    '<div class="voice-review"><label>Recognition alternatives<select id="voice-alternative">'
+    + voiceOptions.map((entry, index) => selectedOption(String(index), entry.query + ' · ' + entry.count + ' matches', '0')).join('')
+    + '</select></label><label>Search text<input id="voice-edit" maxlength="200" value="' + escape(voiceOptions[0].query) + '"></label></div>',
+    '<button type="button" class="control" data-action="close">Close</button><button type="button" class="control action-button" data-action="apply-voice">Search</button>'
+  );
+}
+
 function startVoice() {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Speech) {
@@ -413,39 +465,74 @@ function startVoice() {
     return;
   }
   if (recognition) {
-    recognition.stop();
+    try { recognition.stop(); } catch { /* It may already be stopping. */ }
     return;
   }
   const speech = new Speech();
   recognition = speech;
   speech.lang = state.lang;
-  speech.interimResults = false;
-  speech.maxAlternatives = 1;
+  speech.interimResults = true;
+  speech.maxAlternatives = 5;
+  const mic = $('voice-button');
+  const cancel = document.querySelector('[data-action="cancel-voice"]');
+  const review = document.querySelector('[data-action="review-voice"]');
+  mic.setAttribute('aria-pressed', 'true');
+  mic.setAttribute('aria-label', 'Stop listening and use transcript');
+  cancel.hidden = false;
+  review.hidden = true;
+  let finished = false;
+  let cancelled = false;
   let outcome = '';
-  $('voice-button').setAttribute('aria-pressed', 'true');
-  voiceStatus('Listening… Say a product name or describe what you need.');
+  voiceStatus('Listening… Tap the microphone again to finish.');
+  const cleanup = () => {
+    if (recognition !== speech) return;
+    clearTimeout(timer);
+    recognition = null;
+    mic.setAttribute('aria-pressed', 'false');
+    mic.setAttribute('aria-label', 'Voice search');
+    cancel.hidden = true;
+    if (outcome) voiceStatus(outcome);
+    else if (!finished) voiceStatus('No speech was detected. Try again or type your search.');
+  };
+  const timer = setTimeout(() => {
+    try { speech.stop(); } catch { /* End may already be in progress. */ }
+  }, voiceSettings.seconds * 1000);
+  cancel.onclick = () => {
+    cancelled = true;
+    outcome = 'Voice search cancelled.';
+    try { speech.abort(); } finally { cleanup(); }
+  };
   speech.onresult = event => {
-    const transcript = event.results[0][0].transcript.trim();
-    outcome = `Heard “${transcript}”`;
-    applyQuery(transcript, true);
+    if (cancelled || recognition !== speech) return;
+    const heard = event.results[event.resultIndex ?? 0];
+    if (heard.isFinal === false) {
+      voiceStatus('Listening… “' + heard[0].transcript.trim() + '”');
+      return;
+    }
+    const alternatives = Array.from(heard);
+    voiceOptions = voiceCandidates(alternatives, catalogue, voiceSettings.correction);
+    if (!voiceOptions.length) return;
+    finished = true;
+    review.hidden = false;
+    if (voiceSettings.review) {
+      voiceStatus('Review or edit the transcript before searching.');
+      reviewVoice();
+    } else applyVoiceResult(voiceOptions[0].query, voiceOptions[0]);
   };
   speech.onerror = event => {
+    if (cancelled || recognition !== speech) return;
     outcome = ['not-allowed', 'service-not-allowed'].includes(event.error)
       ? 'Microphone access is unavailable. Allow it in your browser or type your search.'
-      : event.error === 'no-speech' ? 'No speech was detected. Try again or type your search.'
-        : 'Voice search could not complete. Try typing your search.';
-    voiceStatus(outcome);
+      : event.error === 'language-not-supported' ? 'Try another voice language in Catalogue settings.'
+        : event.error === 'no-speech' ? 'No speech was detected. Try again or type your search.'
+          : 'Voice search could not complete. Try typing your search.';
+    cleanup();
   };
-  speech.onend = () => {
-    recognition = null;
-    $('voice-button').setAttribute('aria-pressed', 'false');
-    voiceStatus(outcome);
-  };
+  speech.onend = cleanup;
   try { speech.start(); }
   catch {
-    recognition = null;
-    $('voice-button').setAttribute('aria-pressed', 'false');
-    voiceStatus('Voice search could not start. Try typing your search.');
+    outcome = 'Voice search could not start. Try typing your search.';
+    cleanup();
   }
 }
 
@@ -470,6 +557,9 @@ function toggleProduct(id, key) {
 }
 
 const actions = {
+  theme: () => updateTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
+  'review-voice': reviewVoice,
+  'apply-voice': () => applyVoiceResult($('voice-edit').value, voiceOptions[Number($('voice-alternative').value)]),
   'clear-search': () => { applyQuery(''); queryInput.focus(); },
   'show-all': () => { state.savedOnly = false; applyQuery(''); clearFilters(); scrollToProducts(); },
   reset: clearFilters,
@@ -542,6 +632,11 @@ document.addEventListener('input', event => {
 
 document.addEventListener('change', event => {
   const input = event.target;
+  if (input.id === 'voice-alternative') {
+    $('voice-edit').value = voiceOptions[Number(input.value)].query;
+    return;
+  }
+  if (input.dataset.setting === 'theme') return updateTheme(input.value);
   if (input === $('sort') || input.dataset.setting) {
     state[input.dataset.setting || 'sort'] = input.value;
     persistPreferences();
@@ -606,5 +701,6 @@ async function loadCatalogue() {
 }
 
 setIcons();
+updateTheme();
 queryInput.maxLength = 200;
 loadCatalogue();

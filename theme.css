@@ -1,0 +1,33 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #211e19;
+  --surface: #2c2821;
+  --ink: #f8f0de;
+  --muted: #d6cbb6;
+  --rule: #716655;
+  --border: 2px solid #a79a82;
+  --edge: #a79a82;
+  --shadow: 4px 4px 0 #100e0b;
+  --red: #bf2c24;
+  --yellow: #f2ca53;
+  --blue: #a6bdff;
+  --hover: #3c3428;
+}
+:root[data-theme="dark"] :is(.control, .sort-control select):hover { background: var(--hover); }
+:root[data-theme="dark"] :is(.filter-heading, .dialog-header, .price, .counter, .control[aria-pressed="true"], .category[aria-pressed="true"] .cat-count, .price-presets button[aria-pressed="true"], .quick button:hover, .feature-card:hover > span, .card-tools button:hover, .card-tools button[aria-pressed="true"], .active-filters button:hover, #voice-button[aria-pressed="true"]) { color: #211a10; background: var(--yellow); }
+:root[data-theme="dark"] :is(.logo, .feature-panel, dialog) { box-shadow: 5px 5px #100e0b; }
+:root[data-theme="dark"] .card-image { background: #191612; }
+:root[data-theme="dark"] :is(.quick button, .active-filters button, .facet-options input, .price-presets button, .card-tools button) { border-color: var(--edge); }
+:root[data-theme="dark"] .card-tools button:not(:hover):not([aria-pressed="true"]) { border-color: transparent; }
+:root[data-theme="dark"] .toast { background: #f7eddb; color: #211a13; }
+.browse-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; }
+.theme-button { margin-bottom: 2px; font-size: 1.3rem; }
+.voice-status + .voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+.voice-controls button { min-height: 40px; }
+.voice-review { display: grid; gap: 10px; }
+.voice-review label { display: grid; gap: 4px; font-weight: 750; }
+.voice-review :is(input, select) { width: 100%; min-height: 44px; padding: 8px; border: var(--border); background: var(--surface); }
+@media(max-width:420px) {
+  .browse-heading h2 { font-size: clamp(1.4rem, 7vw, 1.9rem); }
+  .browse-actions { flex-wrap: nowrap; }
+}
