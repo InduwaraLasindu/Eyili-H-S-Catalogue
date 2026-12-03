@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2eddf">
+  <meta name="description" content="Search the Eyili H&S product catalogue by price, brand, color, material, and features.">
+  <title>Eyili H&amp;S — Product Catalogue</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23d72b20' d='M0 0h48v48H0z'/%3E%3Cpath fill='%23fff9ef' d='M10 9h25v7H18v5h14v7H18v5h17v7H10z'/%3E%3C/svg%3E">
+  <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#browse">Skip to products</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./" aria-label="Eyili H and S catalogue home">
+        <span class="logo" aria-hidden="true">E<span>.</span></span>
+        <span><strong>Eyili H&amp;S</strong><small>PRODUCT CATALOGUE</small></span>
+      </a>
+      <nav aria-label="Catalogue tools" class="header-tools">
+        <button class="control header-button" data-action="saved" aria-pressed="false">
+          <span data-icon="heart"></span><span class="header-label">Saved</span><span id="saved-count" class="counter">0</span>
+        </button>
+        <button class="control header-button" data-action="compare" aria-label="Compare products">
+          <span data-icon="compare"></span><span class="header-label">Compare</span><span id="compare-count" class="counter">0</span>
+        </button>
+        <button class="control icon-control" data-action="settings" aria-label="Catalogue settings" title="Catalogue settings"><span data-icon="settings"></span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">Find what<br><span>you need<span class="period">.</span></span></h1>
+        <p class="intro">Explore products for your kitchen, home, and everyday life. Search by name, describe what you need, or try your voice.</p>
+        <form id="search-form" class="search" role="search">
+          <label class="sr" for="search-input">Search products</label>
+          <span class="search-icon" data-icon="search"></span>
+          <input id="search-input" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “kettle” or “USB fan”">
+          <button class="clear-search icon-control" type="button" data-action="clear-search" aria-label="Clear search" hidden><span data-icon="close"></span></button>
+          <button id="voice-button" type="button" data-action="voice" aria-label="Voice search" aria-pressed="false" title="Voice search"><span data-icon="mic"></span></button>
+          <button class="search-submit" type="submit"><span>Search</span><span data-icon="arrow"></span></button>
+        </form>
+        <p id="voice-status" class="voice-status" role="status" hidden></p>
+        <div class="quick" aria-label="Suggested searches">
+          <span>TRY</span>
+          <button type="button" data-query="kettle">Kettle</button>
+          <button type="button" data-query="travel">Travel</button>
+          <button type="button" data-query="under 500">Under Rs. 500</button>
+        </div>
+      </div>
+      <div class="hero-visual" aria-label="Featured products">
+        <div class="feature-panel">
+          <div class="panel-heading">Featured products</div>
+          <div class="feature-cards">
+            <button class="feature-card kettle" data-product="076" type="button">
+              <img src="./assets/076.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
+              <span>Electric kettle <span data-icon="arrow-up"></span></span>
+            </button>
+            <button class="feature-card lamp" data-product="167" type="button">
+              <img src="./assets/167.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
+              <span>Touch LED lamp <span data-icon="arrow-up"></span></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="browse" aria-labelledby="browse-title" tabindex="-1">
+      <div class="browse-heading">
+        <div><h2 id="browse-title">Browse products</h2><div class="heading-rule" aria-hidden="true"></div></div>
+        <button type="button" class="control share-search" data-action="share-search" aria-label="Share search"><span data-icon="share"></span><span class="share-label">Share search</span></button>
+      </div>
+      <nav id="categories" aria-label="Product categories" class="categories"></nav>
+      <div class="catalogue-layout">
+        <aside id="desktop-filters" class="desktop-filters" aria-label="Product filters">
+          <div class="filter-panel">
+            <div class="filter-heading"><h3>Filters</h3><button type="button" class="text-button" data-action="reset">Reset</button></div>
+            <div id="filters"></div>
+          </div>
+        </aside>
+        <div class="products-region">
+          <div class="results-tools">
+            <div class="results-left">
+              <button type="button" class="control phone-filters" data-action="filters"><span data-icon="filter"></span> Filters<span id="filter-count" class="counter" hidden></span></button>
+              <p id="result-count" role="status" aria-live="polite">Loading products…</p>
+            </div>
+            <div class="results-right">
+              <label class="sort-control">
+                <span class="sr">Sort products</span>
+                <select id="sort">
+                  <option value="relevance">Relevance</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
+                  <option value="name">Name: A–Z</option>
+                  <option value="brand">Brand: A–Z</option>
+                </select>
+              </label>
+              <button type="button" class="control icon-control view-toggle" data-action="view" aria-label="Switch to list view" title="Switch view"><span data-icon="list"></span></button>
+            </div>
+          </div>
+          <div id="active-filters" class="active-filters" hidden></div>
+          <div id="result-grid" class="result-grid"></div>
+          <div id="empty" class="empty" hidden></div>
+          <div id="pagination" class="pagination" hidden>
+            <button type="button" class="control action-button" data-action="more">Load more products <span data-icon="down"></span></button>
+            <p id="visible-count"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell footer-inner">
+      <span class="eyebrow"><span class="red-mark"></span> EYILI H&amp;S PRODUCT CATALOGUE</span>
+      <span>Prices shown in Sri Lankan rupees (LKR)</span>
+      <a href="https://github.com/InduwaraLasindu/Eyili-H-S-Catalogue">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-header"><h2 id="dialog-title"></h2><button type="button" class="control icon-control" data-action="close" aria-label="Close dialog" autofocus><span data-icon="close"></span></button></div>
+    <div id="dialog-body" class="dialog-body"></div>
+    <div id="dialog-footer" class="dialog-footer" hidden></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="noscript">Enable JavaScript to search the catalogue, or <a href="./catalogue.json">open the product data</a>.</p></noscript>
+</body>
+</html>
