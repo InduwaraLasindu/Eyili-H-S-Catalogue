@@ -1,4 +1,5 @@
-const shellName = 'eyili-catalogue-shell-v2';
+const release = '20261204-2';
+const shellName = 'eyili-catalogue-shell-' + release;
 const photosName = 'eyili-catalogue-photos-v1';
 const shellPaths = [
   './', './index.html', './styles.css', './theme.css', './enhanced.css', './theme.js', './app.js',
@@ -7,12 +8,16 @@ const shellPaths = [
   './icon-192.png', './icon-512.png'
 ];
 const scope = new URL('./', self.location.href);
-const shellUrls = new Set(shellPaths.map(path => new URL(path, scope).href));
+const shellUrls = new Set(shellPaths.map(path => {
+  const url = new URL(path, scope);
+  if (/\.(?:js|css)$/.test(path) || path === './catalogue.json') url.searchParams.set('v', release);
+  return url.href;
+}));
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(shellName);
-    await cache.addAll(shellPaths);
+    await cache.addAll([...shellUrls].map(url => new Request(url, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
@@ -42,7 +47,7 @@ async function cachedPhoto(request) {
 async function cachedShell(cache, key) {
   const response = await cache.match(key);
   if (!response) return null;
-  if (!key.endsWith('/catalogue.json')) return response;
+  if (!new URL(key).pathname.endsWith('/catalogue.json')) return response;
   const headers = new Headers(response.headers);
   headers.set('X-Eyili-Cached', '1');
   headers.delete('Content-Encoding');
@@ -79,6 +84,5 @@ self.addEventListener('fetch', event => {
     event.respondWith(networkWithCache(request, scope.href));
     return;
   }
-  const key = url.origin + url.pathname;
-  if (shellUrls.has(key)) event.respondWith(networkWithCache(request, key));
+  if (shellUrls.has(url.href)) event.respondWith(networkWithCache(request, url.href));
 });
