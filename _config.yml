@@ -1,0 +1,4 @@
+# Publish the web catalogue while keeping source artwork in the repository.
+exclude:
+  - Images
+  - README.md
