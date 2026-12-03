@@ -11,10 +11,13 @@
   <script src="./theme.js"></script>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./theme.css">
+  <link rel="stylesheet" href="./enhanced.css">
+  <link rel="manifest" href="./manifest.webmanifest">
   <script src="./app.js" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to products</a>
+  <a class="skip" href="#browse" data-skip-filters>Skip to filters</a>
   <header class="site-header">
     <div class="shell header-inner">
       <a class="wordmark" href="./" aria-label="Eyili H and S catalogue home">
@@ -33,6 +36,7 @@
     </div>
   </header>
   <main class="shell">
+    <p id="offline-status" class="offline-banner" role="status" hidden>Offline · Cached catalogue and photos are available.</p>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <h1 id="hero-title">Find what<br><span>you need<span class="period">.</span></span></h1>
@@ -40,11 +44,12 @@
         <form id="search-form" class="search" role="search">
           <label class="sr" for="search-input">Search products</label>
           <span class="search-icon" data-icon="search"></span>
-          <input id="search-input" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “kettle” or “USB fan”">
+          <input id="search-input" list="search-suggestions" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “kettle” or “USB fan”">
           <button class="clear-search icon-control" type="button" data-action="clear-search" aria-label="Clear search" hidden><span data-icon="close"></span></button>
           <button id="voice-button" type="button" data-action="voice" aria-label="Voice search" aria-pressed="false" title="Voice search"><span data-icon="mic"></span></button>
           <button class="search-submit" type="submit"><span>Search</span><span data-icon="arrow"></span></button>
         </form>
+        <datalist id="search-suggestions"></datalist>
         <p id="voice-status" class="voice-status" role="status" hidden></p>
         <div class="voice-controls">
           <button type="button" class="control" data-action="cancel-voice" hidden>Cancel listening</button>
@@ -62,11 +67,11 @@
           <div class="panel-heading">Featured products</div>
           <div class="feature-cards">
             <button class="feature-card kettle" data-product="076" type="button">
-              <img src="./assets/076.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
+              <img data-src="./assets/076.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
               <span>Electric kettle <span data-icon="arrow-up"></span></span>
             </button>
             <button class="feature-card lamp" data-product="167" type="button">
-              <img src="./assets/167.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
+              <img data-src="./assets/167.webp" alt="" width="440" height="440" loading="lazy" decoding="async">
               <span>Touch LED lamp <span data-icon="arrow-up"></span></span>
             </button>
           </div>
@@ -78,6 +83,7 @@
       <div class="browse-heading">
         <div><h2 id="browse-title">Browse products</h2><div class="heading-rule" aria-hidden="true"></div></div>
         <div class="browse-actions">
+        <button type="button" class="control tools-button" data-action="tools">Tools</button>
         <button type="button" class="control icon-control theme-button" data-action="theme" aria-label="Switch to dark mode">☾</button>
         <button type="button" class="control share-search" data-action="share-search" aria-label="Share search"><span data-icon="share"></span><span class="share-label">Share search</span></button>
         </div>
@@ -91,7 +97,7 @@
           </div>
         </aside>
         <div class="products-region">
-          <div class="results-tools">
+          <div class="results-tools" id="results-tools" tabindex="-1">
             <div class="results-left">
               <button type="button" class="control phone-filters" data-action="filters"><span data-icon="filter"></span> Filters<span id="filter-count" class="counter" hidden></span></button>
               <p id="result-count" role="status" aria-live="polite">Loading products…</p>
@@ -111,10 +117,15 @@
             </div>
           </div>
           <div id="active-filters" class="active-filters" hidden></div>
+          <nav id="group-links" class="group-links" aria-label="Result groups" hidden></nav>
           <div id="result-grid" class="result-grid"></div>
           <div id="empty" class="empty" hidden></div>
           <div id="pagination" class="pagination" hidden>
-            <button type="button" class="control action-button" data-action="more">Load more products <span data-icon="down"></span></button>
+            <div class="result-footer">
+              <button type="button" class="control action-button" data-action="more">Load more products <span data-icon="down"></span></button>
+              <button type="button" class="control" data-action="results-top">Back to results</button>
+            </div>
+            <div id="result-pages" class="results-pages" hidden></div>
             <p id="visible-count"></p>
           </div>
         </div>
@@ -133,6 +144,7 @@
     <div id="dialog-body" class="dialog-body"></div>
     <div id="dialog-footer" class="dialog-footer" hidden></div>
   </dialog>
+  <section id="print-area"></section>
   <div id="toast" class="toast" role="status" hidden></div>
   <noscript><p class="noscript">Enable JavaScript to search the catalogue, or <a href="./catalogue.json">open the product data</a>.</p></noscript>
 </body>

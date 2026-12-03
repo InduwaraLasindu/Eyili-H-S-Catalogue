@@ -4,6 +4,12 @@ A static catalogue for phones, tablets, and desktops. Each record corresponds to
 
 [Open the catalogue](https://induwaralasindu.github.io/Eyili-H-S-Catalogue/)
 
+## Catalogue tools
+
+Use **Tools** beside the product results for advanced search, filters, collections, accessibility, voice options, exports, and offline browsing. See the [120-feature plan and verification guide](FEATURES.md). The theme control switches between light and dark. **Catalogue settings** also supports System appearance.
+
+Voice search considers alternate transcripts and catalogue terms. A recognized phrase such as “cattle under 2k” can be searched as “kettle under 2k.” The Voice panel allows reviewing the text and disabling sound-alike correction.
+
 ## Run locally
 
 From the repository root, run `python3 -m http.server 8000` and open `http://localhost:8000`.
@@ -20,3 +26,5 @@ The repository publishes from **main** and **/ (root)** under **Settings → Pag
 - Adjust colors, typography, and spacing in [styles.css](styles.css).
 
 Search runs entirely in the browser. Saved products, the comparison list, and display preferences are stored in that browser. Voice search uses the browser's Speech Recognition API, so availability and supported languages depend on the device and browser.
+
+The offline service worker caches catalogue files after a successful first visit. The Data panel shows cached images and can save or clear thumbnails. Production installation and offline caching require HTTPS in a supported browser. The original artwork links point to GitHub.

@@ -31,3 +31,5 @@
   .browse-heading h2 { font-size: clamp(1.4rem, 7vw, 1.9rem); }
   .browse-actions { flex-wrap: nowrap; }
 }
+
+.voice-controls:not(:has(button:not([hidden]))) { display: none; }

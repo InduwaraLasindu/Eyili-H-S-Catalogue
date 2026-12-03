@@ -1,6 +1,8 @@
+import { createToolsUI } from './tools-ui.js';
+import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js';
 import { voiceCandidates } from './voice.js';
 import { categories, originalBase, pricePresets, step } from './catalogue.config.js';
-import { facetKeys, facets, matchesFilters, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -36,10 +38,16 @@ function saveLocal(key, value) {
   try { localStorage.setItem('eyili:' + key, JSON.stringify(value)); }
   catch { /* Continue in this tab when storage is unavailable. */ }
 }
-const sorts = ['relevance', 'price-asc', 'price-desc', 'name', 'brand'];
+const sorts = Object.keys(sortLabels);
 const languages = { 'en-US': 'English (US)', 'en-LK': 'English (Sri Lanka)', 'en-GB': 'English (UK)', 'si-LK': 'Sinhala', 'ta-LK': 'Tamil' };
 const parameters = new URLSearchParams(location.search);
 const preferences = readLocal('preferences', {});
+const toolPrefs = { ...toolDefaults, ...readLocal('tools', {}) };
+let workspace = sanitizeWorkspace(readLocal('workspace', {}));
+if (['all', 'any', 'exact'].includes(parameters.get('mode'))) toolPrefs.searchMode = parameters.get('mode');
+const linkCompare = (parameters.get('compare') || '').split(',').filter(id => /^\d{3,6}$/.test(id)).slice(0, 3);
+const sharedIds = parameters.has('ids') ? new Set((parameters.get('ids') || '').split(',').filter(id => /^\d{3,6}$/.test(id))) : null;
+
 const countFormat = new Intl.NumberFormat('en-LK');
 const sourceUrl = product => originalBase + product.source.split('/').map(encodeURIComponent).join('/');
 const thumb = product => `./assets/${product.id}.webp`;
@@ -58,11 +66,15 @@ const state = {
   facets: Object.fromEntries(facetKeys.map(key => [key, new Set(parameters.getAll(key))])),
   saved: new Set(Array.isArray(savedData) ? savedData : []),
   savedOnly: false,
-  compare: new Set(Array.isArray(compareData) ? compareData.slice(0, 3) : []),
-  view: preferences.view === 'list' ? 'list' : 'grid',
+  compare: new Set(linkCompare.length ? linkCompare : Array.isArray(compareData) ? compareData.slice(0, 3) : []),
+  collection: '', compareOnly: false, hiddenOnly: false, sharedList: sharedIds,
+  listName: (parameters.get('list') || 'Shared list').slice(0, 60),
+  advanced: readAdvanced(parameters),
+  page: 1,
+  view: ['list', 'table'].includes(preferences.view) ? preferences.view : 'grid',
   density: preferences.density === 'compact' ? 'compact' : 'comfortable',
   lang: Object.hasOwn(languages, preferences.lang) ? preferences.lang : 'en-US',
-  limit: step
+  limit: [12, 24, 48].includes(toolPrefs.batch) ? toolPrefs.batch : step
 };
 const dialog = $('dialog');
 const filterRoot = $('filters');
@@ -76,7 +88,7 @@ let toastTimer;
 let recognition;
 let voiceOptions = [];
 let lastVoiceQuery = '';
-let voiceSettings = { correction: true, review: false, speak: false, seconds: 12 };
+const voiceSettings = toolPrefs;
 const themeMedia = matchMedia('(prefers-color-scheme: dark)');
 let themeChoice = 'system';
 try { themeChoice = localStorage.getItem('eyili:theme') || 'system'; }
@@ -85,6 +97,10 @@ catch { /* Use system appearance when local storage is unavailable. */ }
 let scheduled;
 let rankedQuery;
 let rankedMatches = [];
+let queryPlan = planSearch('');
+let filterLookup = '';
+let undoFilters = null;
+let loader;
 let results = [];
 let ready = false;
 
@@ -107,6 +123,9 @@ function initializeFilters() {
       <span>${escape(value)}</span><small aria-hidden="true">0</small>
     </label>`).join('');
   filterRoot.innerHTML = `
+    <input type="search" class="facet-search" id="facet-search" placeholder="Find a filter option" aria-label="Find a filter option">
+    <div class="facet-search-tools"><label class="facet-row"><input type="checkbox" data-toolpref="available"${toolPrefs.available ? ' checked' : ''}> Available only</label></div>
+    <button type="button" class="control facet-tools-button" data-panel="Filters">More filters</button>
     <details class="filter-group" open>
       <summary>Price (LKR)</summary>
       <div class="facet-options">
@@ -122,7 +141,7 @@ function initializeFilters() {
       <div class="facet-options">${categoryEntries.map(([key, name]) => `
         <label class="facet-row"><input type="radio" name="category" data-facet-category value="${key}"><span>${escape(name)}</span><small aria-hidden="true">0</small></label>`).join('')}</div>
     </details>
-    ${facetKeys.map(key => `<details class="filter-group"${key === 'brand' ? ' open' : ''}><summary>${facets[key].label}</summary><div class="facet-options">${options(key, facetValues[key])}</div></details>`).join('')}`;
+    ${facetKeys.map(key => `<details class="filter-group"${key === 'brand' ? ' open' : ''}><summary>${facets[key].label}</summary><div class="facet-options"><button type="button" class="text-button" data-clear-facet="${key}" aria-label="Clear ${facets[key].label.toLowerCase()}">Clear group</button>${options(key, facetValues[key])}</div></details>`).join('')}`;
 }
 
 function updateFilters(matches) {
@@ -142,6 +161,7 @@ function updateFilters(matches) {
   for (const key of facetKeys) {
     const counts = new Map();
     for (const product of general.filter(product => matchesFilters(product, state, key))) {
+      if (state.advanced.requireAll && ![...state.facets[key]].every(value => product.fields[key].includes(value))) continue;
       for (const val of product.fields[key]) counts.set(val, (counts.get(val) || 0) + 1);
     }
     for (const control of filterRoot.querySelectorAll(`[data-facet="${key}"]`)) {
@@ -151,6 +171,19 @@ function updateFilters(matches) {
       control.parentElement.classList.toggle('unavailable', !count);
     }
   }
+  for (const row of filterRoot.querySelectorAll('.facet-row:has([data-facet],[data-facet-category])')) {
+    const checked = row.querySelector('input').checked;
+    const label = row.querySelector('span').textContent.toLowerCase();
+    const count = Number(row.querySelector('small').textContent);
+    row.hidden = Boolean((toolPrefs.available && !count && !checked) || (filterLookup && !label.includes(filterLookup) && !checked));
+  }
+  if (filterLookup) {
+    for (const group of filterRoot.querySelectorAll('details')) {
+      if (group.querySelector('.facet-row:not([hidden])')) group.open = true;
+    }
+  }
+  const lookup = $('facet-search');
+  if (lookup && lookup !== document.activeElement) lookup.value = filterLookup;
   for (const key of moneyOptions) {
     const input = filterRoot.querySelector(`[data-price="${key}"]`);
     if (document.activeElement !== input) input.value = state[key] ?? '';
@@ -168,6 +201,14 @@ function renderChips() {
   if (state.min !== null) entries.push(['min', '', 'From ' + money(state.min)]);
   if (state.max !== null) entries.push(['max', '', 'Up to ' + money(state.max)]);
   for (const key of facetKeys) for (const value of state.facets[key]) entries.push([key, value, value]);
+  const named = workspace.collections.find(list => list.id === state.collection);
+  if (named || state.sharedList) entries.push(['collection', '', named?.name || state.listName]);
+  if (state.compareOnly) entries.push(['compare', '', 'Compared items']);
+  if (state.hiddenOnly) entries.push(['hidden', '', 'Hidden products']);
+  if (state.advanced.priceType) entries.push(['priceType', '', state.advanced.priceType === 'variants' ? 'Multiple prices' : 'One price']);
+  if (state.advanced.sourceType) entries.push(['sourceType', '', state.advanced.sourceType.toUpperCase()]);
+  if (state.advanced.branded) entries.push(['branded', '', 'Known brands only']);
+  if (state.advanced.requireAll) entries.push(['requireAll', '', 'Require all facet values']);
   const host = $('active-filters');
   host.hidden = !entries.length;
   host.innerHTML = entries.map(([key, value, label]) =>
@@ -202,15 +243,26 @@ function productTools(product) {
     <button type="button" data-compare="${product.id}">${icon('compare')}<span class="button-label">Compare</span></button>`;
 }
 
+function highlightedTitle(product) {
+  const terms = [...queryPlan.terms, ...queryPlan.filters.phrases].filter(word => word.length >= 2);
+  if (!terms.length) return escape(product.name);
+  const literals = terms.map(word => word.replace(/[.*+?^$(){}|\[\]\\]/g, '\\$&'));
+  const match = new RegExp('(' + literals.join('|') + ')', 'gi');
+  return product.name.split(match).map((part, index) =>
+    index % 2 ? '<mark class="lookup-mark">' + escape(part) + '</mark>' : escape(part)
+  ).join('');
+}
+
 function card(product, index) {
   const brand = product.brand || 'Brand not shown';
   return `
     <article class="product-card">
       <div class="card-meta"><span class="card-category">${escape(categories[product.category])}</span><span class="price">${price(product)}</span></div>
-      <img class="card-image" src="${thumb(product)}" alt="" width="440" height="440" loading="${index < 3 ? 'eager' : 'lazy'}" decoding="async">
+      ${toolPrefs.dataSaver ? '' : `<img class="card-image" src="${thumb(product)}" alt="" width="440" height="440" loading="${index < 3 ? 'eager' : 'lazy'}" decoding="async">`}
       <div class="card-content">
-        <h3><button class="card-open" type="button" data-product="${product.id}">${escape(product.name)}</button></h3>
+        <h3><button class="card-open" type="button" data-product="${product.id}">${highlightedTitle(product)}</button></h3>
         <p class="card-bylines">${escape(brand)}</p>
+        ${toolPrefs.explain && state.query ? '<p class="match-note">' + escape(explainMatch(product, queryPlan, toolPrefs.personalSearch ? workspace.notes[product.id] : null)) + '</p>' : ''}
         <p class="card-highlight">${escape(product.highlights.slice(0, 2).join(' · '))}</p>
         <div class="card-tools">${productTools(product)}</div>
       </div>
@@ -218,31 +270,101 @@ function card(product, index) {
 }
 
 function renderPagination() {
-  const shown = Math.min(results.length, state.limit);
-  $('visible-count').textContent = `Showing ${shown} of ${results.length} products`;
+  const pages = $('result-pages');
+  const more = $('pagination').querySelector('[data-action="more"]');
+  const size = toolPrefs.batch;
+  const total = Math.max(1, Math.ceil(results.length / size));
+  const pagesMode = toolPrefs.loading === 'pages';
+  const shown = Math.min(results.length, pagesMode ? state.page * size : state.limit);
+  const start = pagesMode ? (state.page - 1) * size + 1 : 1;
+  $('visible-count').textContent = (pagesMode ? 'Showing ' + start + '–' : 'Showing ') + shown + ' of ' + results.length + ' products';
   $('pagination').hidden = !results.length;
-  $('pagination').querySelector('button').hidden = results.length <= shown;
+  more.hidden = pagesMode || results.length <= shown;
+  pages.hidden = !pagesMode || total === 1;
+  if (!pages.hidden) {
+    pages.innerHTML = '<button class="control" type="button" data-page="' + (state.page - 1) + '"' + (state.page === 1 ? ' disabled' : '') + '>Previous page</button>'
+      + '<select aria-label="Results page" id="result-page">'
+      + Array.from({ length: total }, (_, i) => selectedOption(String(i + 1), 'Page ' + (i + 1), String(state.page))).join('')
+      + '</select><button class="control" type="button" data-page="' + (state.page + 1) + '"' + (state.page === total ? ' disabled' : '') + '>Next page</button>';
+  }
+  loader?.disconnect();
+  if (toolPrefs.loading === 'auto' && results.length > shown && 'IntersectionObserver' in window) {
+    loader ||= new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && toolPrefs.loading === 'auto' && state.limit < results.length && !dialog.open) {
+        state.limit += toolPrefs.batch;
+        render();
+      }
+    }, { rootMargin: '120px' });
+    loader.observe($('pagination'));
+  }
+}
+
+function renderResultList() {
+  const start = toolPrefs.loading === 'pages' ? (state.page - 1) * toolPrefs.batch : 0;
+  const end = toolPrefs.loading === 'pages' ? start + toolPrefs.batch : state.limit;
+  const visible = results.slice(start, end);
+  const groups = toolPrefs.group ? [...new Set(visible.map(product => product.category))] : [];
+  const header = (key, table) => table
+    ? '<tr id="group-' + key + '" class="group-heading"><th scope="rowgroup" colspan="4">' + escape(categories[key]) + '</th></tr>'
+    : '<h3 id="group-' + key + '" class="group-heading" tabindex="-1">' + escape(categories[key]) + '</h3>';
+  const table = state.view === 'table';
+  const template = table ? product => '<tr><td><button class="card-open" type="button" data-product="' + product.id + '">' + highlightedTitle(product)
+    + '</button></td><td>' + escape(product.brand || '—') + '</td><td>' + price(product)
+    + '</td><td><div class="card-tools">' + productTools(product) + '</div></td></tr>' : card;
+  const markup = groups.length ? groups.map(key => header(key, table) + visible.filter(product => product.category === key).map(template).join('')).join('') : visible.map(template).join('');
+  $('result-grid').innerHTML = table && visible.length
+    ? '<div class="product-table-wrap" tabindex="0" aria-label="Products table"><table class="catalogue-table"><thead><tr><th scope="col">Product</th><th scope="col">Brand</th><th scope="col">Price</th><th scope="col">Actions</th></tr></thead><tbody>' + markup + '</tbody></table></div>'
+    : markup;
+  $('group-links').hidden = groups.length <= 1;
+  $('group-links').innerHTML = groups.map(key => '<a href="#group-' + key + '">' + escape(categories[key]) + '</a>').join('');
+}
+
+function refreshSuggestions() {
+  const prefix = normalize(queryInput.value);
+  const suggest = prefix.length >= 2 && !/["-]|:/.test(queryInput.value) ? catalogue
+    .filter(product => product.title.includes(prefix) && !workspace.hidden.includes(product.id))
+    .slice(0, 8).map(product => '<option value="' + escape(product.name) + '"></option>').join('') : '';
+  $('search-suggestions').innerHTML = suggest;
+}
+
+function applyDisplay() {
+  Object.assign(document.documentElement.dataset, {
+    contrast: toolPrefs.highContrast, textSize: toolPrefs.textSize, calmMotion: toolPrefs.calmMotion,
+    dataSaver: toolPrefs.dataSaver, featured: toolPrefs.featured, crop: toolPrefs.crop,
+    highlights: toolPrefs.highlights, brands: toolPrefs.brands, sticky: toolPrefs.sticky,
+    density: state.density
+  });
+  if (toolPrefs.featured && !toolPrefs.dataSaver) {
+    for (const image of document.querySelectorAll('.feature-card img[data-src]')) {
+      if (!image.hasAttribute('src')) image.src = image.dataset.src;
+    }
+  }
 }
 
 function render() {
   if (!ready) return;
   const nextQuery = state.query.trim();
   if (rankedQuery !== nextQuery) {
-    rankedMatches = searchProducts(catalogue, planSearch(nextQuery));
+    queryPlan = planSearch(nextQuery);
+    rankedMatches = searchProducts(catalogue, queryPlan, { mode: toolPrefs.searchMode, personal: toolPrefs.personalSearch ? workspace.notes : {} });
     rankedQuery = nextQuery;
   }
-  results = sortMatches(rankedMatches.filter(({ product }) => matchesFilters(product, state)), state.sort);
-  updateFilters(rankedMatches);
+  const scoped = rankedMatches.filter(({ product }) => matchesAdvanced(product, state, workspace));
+  results = sortRefinements(sortMatches(scoped.filter(({ product }) => matchesFilters(product, state)), state.sort), state, workspace, toolPrefs);
+  state.page = Math.min(state.page, Math.max(1, Math.ceil(results.length / toolPrefs.batch)));
+  updateFilters(scoped);
   renderChips();
   $('sort').value = state.sort;
-  document.documentElement.dataset.density = state.density;
-  const list = state.view === 'list';
-  $('result-grid').classList.toggle('list', list);
+  applyDisplay();
+  $('result-grid').classList.toggle('list', state.view === 'list');
+  $('result-grid').classList.toggle('table', state.view === 'table');
   const view = document.querySelector('[data-action="view"]');
-  view.setAttribute('aria-label', list ? 'Switch to grid view' : 'Switch to list view');
-  view.innerHTML = icon(list ? 'grid' : 'list');
-  $('result-count').textContent = `${results.length} ${results.length === 1 ? 'product' : 'products'}`;
-  $('result-grid').innerHTML = results.slice(0, state.limit).map(card).join('');
+  const alternate = state.view === 'grid' ? 'list' : state.view === 'list' ? 'table' : 'grid';
+  view.setAttribute('aria-label', 'Switch to ' + alternate + ' view');
+  view.innerHTML = icon(alternate === 'grid' ? 'grid' : 'list');
+  $('result-count').textContent = results.length + (results.length === 1 ? ' product' : ' products');
+  renderResultList();
+
   const empty = $('empty');
   empty.hidden = !!results.length;
   if (!results.length) {
@@ -259,7 +381,7 @@ function render() {
 }
 
 function rerender({ resetPage = true } = {}) {
-  if (resetPage) state.limit = step;
+  if (resetPage) { state.limit = toolPrefs.batch; state.page = 1; }
   render();
 }
 
@@ -269,10 +391,15 @@ function scrollToProducts() {
   browse.scrollIntoView({ block: 'start' });
 }
 
-function applyQuery(query, scroll = false) {
+function applyQuery(query, scroll = false, remember = scroll) {
+  if (remember && toolPrefs.remember && query.trim()) {
+    workspace.history = [query.trim().slice(0, 200), ...workspace.history.filter(value => value !== query.trim().slice(0, 200))].slice(0, 20);
+    persistWorkspace();
+  }
   clearTimeout(scheduled);
   state.query = query.slice(0, 200);
   if (queryInput.value !== state.query) queryInput.value = state.query;
+  refreshSuggestions();
   rerender();
   if (scroll) scrollToProducts();
 }
@@ -286,6 +413,7 @@ function notify(message) {
 }
 
 function openDialog(kind, title, content, footer = '') {
+  if (dialog.open && dialog.dataset.kind === 'filters' && kind !== 'filters') $('desktop-filters').querySelector('.filter-panel').append(filterRoot);
   dialog.dataset.kind = kind;
   $('dialog-title').textContent = title;
   $('dialog-body').innerHTML = content;
@@ -297,7 +425,10 @@ function openDialog(kind, title, content, footer = '') {
 }
 
 function openDetail(product) {
+  if (!product) return;
   dialogProduct = product.id;
+  workspace.viewed = [product.id, ...workspace.viewed.filter(id => id !== product.id)].slice(0, 24);
+  persistWorkspace();
   const relevantWords = product.name.toLowerCase().match(/[a-z]{4,}/g) || [];
   const similar = catalogue.filter(item => item.id !== product.id && item.category === product.category)
     .sort((a, b) => {
@@ -314,7 +445,8 @@ function openDetail(product) {
     <div class="detail">
       <figure>
         <img src="${thumb(product)}" width="440" height="440" alt="Catalogue artwork for ${escape(product.name)}">
-        <a class="detail-art-link" href="${escape(sourceUrl(product))}" target="_blank" rel="noopener">Open original artwork ↗</a>
+        <div class="detail-hero-actions"><a class="detail-art-link" href="${escape(sourceUrl(product))}" target="_blank" rel="noopener">Open original artwork ↗</a>
+        <a class="detail-art-link" href="${thumb(product)}" download="Eyili-${product.id}.webp">Download image</a></div>
       </figure>
       <div>
         <span class="price">${price(product)}</span>
@@ -323,34 +455,14 @@ function openDetail(product) {
         <dl>${descriptionList.map(([name, value]) => `<dt>${name}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
       </div>
     </div>
+    ${toolsUI.detailControls(product)}
     ${similar.length ? `<section class="related"><h3>Related products</h3><div class="related-buttons">
       ${similar.map(item => `<button type="button" class="control" data-product="${item.id}">${escape(item.name)}</button>`).join('')}
     </div></section>` : ''}`,
   `<div class="card-tools">${productTools(product)}</div><button type="button" class="control" data-action="share-product">${icon('share')} Share product</button>`);
 }
 
-function openComparison() {
-  const items = [...state.compare].map(id => byId.get(id)).filter(Boolean);
-  if (!items.length) {
-    openDialog('compare', 'Compare products', '<p>Use Compare on up to three product cards to see their prices and features side by side.</p>');
-    return;
-  }
-  const rows = [
-    ['Price', product => price(product)],
-    ['Brand', product => escape(product.brand || 'Brand not shown')],
-    ['Category', product => escape(categories[product.category])],
-    ['Colors', product => escape(product.colors.join(', ') || '—')],
-    ['Materials', product => escape(product.materials.join(', ') || '—')],
-    ['Highlights', product => `<ul>${product.highlights.map(line => `<li>${escape(line)}</li>`).join('')}</ul>`]
-  ];
-  openDialog('compare', 'Compare products', `
-    <div class="compare-scroll" tabindex="0" aria-label="Side-by-side product details">
-      <table class="compare-table">
-        <thead><tr><th scope="col">Product</th>${items.map(product => `<th scope="col"><img src="${thumb(product)}" alt="" width="440" height="440"><button type="button" class="card-open" style="position:relative" data-product="${product.id}">${escape(product.name)}</button><button type="button" class="text-button" data-uncompare="${product.id}" aria-label="Remove ${escape(product.name)} from comparison">Remove</button></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th>${items.map(product => `<td>${value(product)}</td>`).join('')}</tr>`).join('')}</tbody>
-      </table>
-    </div>`, '<button type="button" class="control" data-action="clear-comparison">Clear comparison</button><button type="button" class="control" data-action="close">Done</button>');
-}
+function openComparison() { toolsUI.openComparison(); }
 
 function updateTheme(choice = themeChoice) {
   themeChoice = ['light', 'dark', 'system'].includes(choice) ? choice : 'system';
@@ -371,7 +483,7 @@ function openSettings() {
   openDialog('settings', 'Catalogue settings', `
     <div class="settings-form">
       <label>Theme <select data-setting="theme">${Object.entries({system:'System',light:'Light',dark:'Dark'}).map(([key, name]) => selectedOption(key, name, themeChoice)).join('')}</select></label>
-      <label>Product view <select data-setting="view">${selectedOption('grid', 'Grid', state.view)}${selectedOption('list', 'List', state.view)}</select></label>
+      <label>Product view <select data-setting="view">${selectedOption('grid', 'Grid', state.view)}${selectedOption('list', 'List', state.view)}${selectedOption('table', 'Table', state.view)}</select></label>
       <label>Grid spacing <select data-setting="density">${selectedOption('comfortable', 'Comfortable', state.density)}${selectedOption('compact', 'Compact', state.density)}</select></label>
       <label>Voice language <select data-setting="lang">${Object.entries(languages).map(([value, title]) => selectedOption(value, title, state.lang)).join('')}</select></label>
       <p>Preferences and saved products stay in this browser. Voice recognition uses your browser’s speech service where supported.</p>
@@ -383,7 +495,13 @@ function openFilters() {
   $('dialog-body').append(filterRoot);
 }
 
-function clearFilters() {
+function clearFilters(allowUndo = true) {
+  if (allowUndo) undoFilters = {
+    category: state.category, min: state.min, max: state.max, advanced: { ...state.advanced },
+    facets: Object.fromEntries(facetKeys.map(key => [key, new Set(state.facets[key])]))
+  };
+  state.advanced = { ...filterDefaults };
+  filterLookup = '';
   state.category = '';
   state.min = null;
   state.max = null;
@@ -400,10 +518,22 @@ function sharedUrl(product) {
     return url;
   }
   if (state.query.trim()) url.searchParams.set('q', state.query.trim());
+  if (toolPrefs.searchMode !== 'all') url.searchParams.set('mode', toolPrefs.searchMode);
+  if (state.advanced.priceType) url.searchParams.set('priceType', state.advanced.priceType);
+  if (state.advanced.sourceType) url.searchParams.set('sourceType', state.advanced.sourceType);
+  if (state.advanced.branded) url.searchParams.set('knownBrand', '1');
+  if (state.advanced.requireAll) url.searchParams.set('allValues', '1');
+  if (state.sort === 'target') url.searchParams.set('target', toolPrefs.target);
   if (state.category) url.searchParams.set('category', state.category);
   if (state.sort !== 'relevance') url.searchParams.set('sort', state.sort);
   for (const key of moneyOptions) if (state[key] !== null) url.searchParams.set(key, state[key]);
   for (const key of facetKeys) for (const value of state.facets[key]) url.searchParams.append(key, value);
+  const list = workspace.collections.find(item => item.id === state.collection);
+  const scoped = list?.items || (state.sharedList ? [...state.sharedList] : null) || (state.compareOnly ? [...state.compare] : null);
+  if (scoped) {
+    url.searchParams.set('ids', scoped.join(','));
+    url.searchParams.set('list', list?.name || (state.compareOnly ? 'Comparison items' : state.listName));
+  }
   return url;
 }
 
@@ -451,7 +581,7 @@ function reviewVoice() {
   if (!voiceOptions.length) return;
   openDialog('voice-review', 'Review voice search',
     '<div class="voice-review"><label>Recognition alternatives<select id="voice-alternative">'
-    + voiceOptions.map((entry, index) => selectedOption(String(index), entry.query + ' · ' + entry.count + ' matches', '0')).join('')
+    + voiceOptions.map((entry, index) => selectedOption(String(index), entry.query + ' · ' + entry.count + ' catalogue matches', '0')).join('')
     + '</select></label><label>Search text<input id="voice-edit" maxlength="200" value="' + escape(voiceOptions[0].query) + '"></label></div>',
     '<button type="button" class="control" data-action="close">Close</button><button type="button" class="control action-button" data-action="apply-voice">Search</button>'
   );
@@ -551,7 +681,7 @@ function toggleProduct(id, key) {
   const selected = state[key];
   if (!selected.delete(id)) selected.add(id);
   saveLocal(key, [...selected]);
-  if (state.savedOnly && key === 'saved') rerender({ resetPage: false });
+  if ((state.savedOnly && key === 'saved') || state.sort === 'saved' || state.compareOnly) rerender({ resetPage: false });
   else syncButtons();
   if (dialog.open && dialog.dataset.kind === 'compare') openComparison();
 }
@@ -561,25 +691,25 @@ const actions = {
   'review-voice': reviewVoice,
   'apply-voice': () => applyVoiceResult($('voice-edit').value, voiceOptions[Number($('voice-alternative').value)]),
   'clear-search': () => { applyQuery(''); queryInput.focus(); },
-  'show-all': () => { state.savedOnly = false; applyQuery(''); clearFilters(); scrollToProducts(); },
-  reset: clearFilters,
+  'show-all': () => { clearScopes(); applyQuery(''); clearFilters(); scrollToProducts(); },
+  tools: () => toolsUI.openPanel('Search'),
+  'results-top': () => { $('results-tools').focus({preventScroll:true}); $('results-tools').scrollIntoView({block:'start'}); },
+  reset: () => clearFilters(),
   saved: () => { state.savedOnly = !state.savedOnly; rerender(); scrollToProducts(); },
   compare: openComparison,
   'clear-comparison': () => { state.compare.clear(); saveLocal('compare', []); syncButtons(); openComparison(); },
   settings: openSettings,
   filters: openFilters,
   voice: startVoice,
-  view: () => { state.view = state.view === 'list' ? 'grid' : 'list'; persistPreferences(); rerender({ resetPage: false }); },
+  view: () => { state.view = state.view === 'grid' ? 'list' : state.view === 'list' ? 'table' : 'grid'; persistPreferences(); rerender({ resetPage: false }); },
   close: () => dialog.close(),
   'share-search': () => share(),
   'share-product': () => share(dialogProduct),
   more: () => {
-    const previous = state.limit;
-    state.limit += step;
-    $('result-grid').insertAdjacentHTML('beforeend', results.slice(previous, state.limit).map((item, index) => card(item, previous + index)).join(''));
-    renderPagination();
-    syncButtons();
-    $('result-grid').children[previous]?.querySelector('.card-open')?.focus();
+    const next = results[state.limit]?.id;
+    state.limit += toolPrefs.batch;
+    render();
+    if (next) $('result-grid').querySelector('[data-product="' + next + '"]')?.focus();
   },
   retry: loadCatalogue
 };
@@ -590,8 +720,20 @@ document.addEventListener('click', event => {
   const data = button.dataset;
   if (data.action === 'voice') return startVoice();
   if (data.action === 'retry') return loadCatalogue();
+  if (data.action === 'theme') return actions.theme();
   if (!ready) return;
+  if (toolsUI.click(button)) return;
   if (data.action) return actions[data.action]?.();
+  if (data.page) {
+    state.page = Number(data.page);
+    render();
+    actions['results-top']();
+    return;
+  }
+  if (data.clearFacet) {
+    state.facets[data.clearFacet].clear();
+    return rerender();
+  }
   if (data.query) return applyQuery(data.query, true);
   if (data.product) return openDetail(byId.get(data.product));
   if (data.save) return toggleProduct(data.save, 'saved');
@@ -608,7 +750,11 @@ document.addEventListener('click', event => {
   }
   if (data.remove) {
     if (data.remove === 'query') return applyQuery('');
-    if (data.remove === 'saved') state.savedOnly = false;
+    if (data.remove === 'collection') { state.collection = ''; state.sharedList = null; }
+    else if (data.remove === 'compare') state.compareOnly = false;
+    else if (data.remove === 'hidden') state.hiddenOnly = false;
+    else if (Object.hasOwn(filterDefaults, data.remove)) state.advanced[data.remove] = filterDefaults[data.remove];
+    else if (data.remove === 'saved') state.savedOnly = false;
     else if (data.remove === 'category') state.category = '';
     else if (moneyOptions.includes(data.remove)) state[data.remove] = null;
     else state.facets[data.remove]?.delete(data.value);
@@ -619,6 +765,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('input', event => {
   const target = event.target;
+  if (target.id === 'facet-search') { filterLookup = target.value.toLowerCase().trim(); updateFilters(rankedMatches.filter(({ product }) => matchesAdvanced(product, state, workspace))); }
   if (target === queryInput) {
     if (event.isComposing) return;
     clearTimeout(scheduled);
@@ -632,6 +779,13 @@ document.addEventListener('input', event => {
 
 document.addEventListener('change', event => {
   const input = event.target;
+  if (toolsUI.change(input)) return;
+  if (input.id === 'result-page') {
+    state.page = Number(input.value);
+    render();
+    $('result-page').focus();
+    return;
+  }
   if (input.id === 'voice-alternative') {
     $('voice-edit').value = voiceOptions[Number(input.value)].query;
     return;
@@ -659,7 +813,7 @@ queryInput.addEventListener('compositionend', () => applyQuery(queryInput.value)
 
 dialog.addEventListener('close', () => {
   if (dialog.dataset.kind === 'filters') $('desktop-filters').querySelector('.filter-panel').append(filterRoot);
-  if (dialog.dataset.kind === 'product' && parameters.has('product')) {
+  if (parameters.has('product') && ['product', 'organize', 'zoom'].includes(dialog.dataset.kind)) {
     const url = new URL(location.href);
     url.searchParams.delete('product');
     history.replaceState(null, '', url);
@@ -679,7 +833,11 @@ async function loadCatalogue() {
     const response = await fetch('./catalogue.json');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
+    $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');
     byId = new Map(catalogue.map(product => [product.id, product]));
+    const linkedTarget = amount(parameters.get('target'));
+    if (linkedTarget !== null) toolPrefs.target = linkedTarget;
+    workspace = sanitizeWorkspace(workspace, id => byId.has(id));
     state.saved = new Set([...state.saved].filter(id => byId.has(id)));
     state.compare = new Set([...state.compare].filter(id => byId.has(id)));
     facetValues = Object.fromEntries(facetKeys.map(key => [
@@ -692,6 +850,8 @@ async function loadCatalogue() {
     render();
     const linked = byId.get(parameters.get('product'));
     if (linked) openDetail(linked);
+    else if (linkCompare.length && state.compare.size) openComparison();
+    toolsUI.startOffline(response.headers.get('X-Eyili-Cached') === '1');
   } catch (error) {
     $('result-count').textContent = 'Catalogue unavailable';
     $('empty').hidden = false;
@@ -700,7 +860,65 @@ async function loadCatalogue() {
   }
 }
 
+function persistWorkspace() { saveLocal('workspace', workspace); }
+function refreshTools({ resetPage = true } = {}) {
+  rankedQuery = undefined;
+  saveLocal('tools', toolPrefs);
+  rerender({ resetPage });
+}
+function clearScopes() {
+  state.collection = '';
+  state.sharedList = null;
+  state.savedOnly = false;
+  state.compareOnly = false;
+  state.hiddenOnly = false;
+}
+function applySearchSnapshot(queryString) {
+  const params = new URLSearchParams(queryString);
+  clearScopes();
+  state.category = Object.hasOwn(categories, params.get('category')) ? params.get('category') : '';
+  state.min = amount(params.get('min'));
+  state.max = amount(params.get('max'));
+  state.advanced = readAdvanced(params);
+  state.savedOnly = params.get('saved') === '1';
+  state.hiddenOnly = params.get('hidden') === '1';
+  state.sort = sorts.includes(params.get('sort')) ? params.get('sort') : 'relevance';
+  toolPrefs.searchMode = ['any','exact'].includes(params.get('mode')) ? params.get('mode') : 'all';
+  if (amount(params.get('target')) !== null) toolPrefs.target = amount(params.get('target'));
+  if (params.has('ids')) {
+    state.sharedList = new Set((params.get('ids') || '').split(',').filter(id => byId.has(id)));
+    state.listName = (params.get('list') || 'Shared list').slice(0, 60);
+  }
+  for (const key of facetKeys) state.facets[key] = new Set(params.getAll(key).filter(value => facetValues[key].includes(value)));
+  if (dialog.open) dialog.close();
+  rankedQuery = undefined;
+  applyQuery(params.get('q') || '', true);
+}
+const toolsUI = createToolsUI({
+  $, state, prefs: toolPrefs, dialog, escape, icon, selectedOption, price, money, thumb, categories, displayDefaults, bands,
+  get results() { return results; }, get all() { return catalogue; }, get byId() { return byId; },
+  get workspace() { return workspace; }, set workspace(value) { workspace = value; persistWorkspace(); },
+  get currentProduct() { return byId.get(dialogProduct); }, get lastVoiceQuery() { return lastVoiceQuery; },
+  get undoFilters() { return undoFilters; },
+  restoreFilters() { if (undoFilters) { Object.assign(state, undoFilters); undoFilters = null; rerender(); } },
+  openDialog, openDetail, openFilters, openSettings, updateTheme, notify, applyQuery, render, rerender, refreshTools, persistWorkspace,
+  persistPreferences, clearFilters, clearScopes, applySearchSnapshot, sharedUrl, scrollToProducts, saveLocal, reviewVoice, startVoice
+});
+
+document.querySelector('[data-skip-filters]').addEventListener('click', event => {
+  if (!ready) return;
+  event.preventDefault();
+  if (desktopLayout.matches) $('facet-search').focus();
+  else openFilters();
+});
+document.addEventListener('keydown', event => {
+  if (!ready || !toolPrefs.shortcuts || dialog.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey
+      || event.target.closest?.('input, select, textarea, [contenteditable]')) return;
+  const action = { '/': () => queryInput.focus(), '?': () => toolsUI.openPanel('Help'), f: () => desktopLayout.matches ? $('facet-search').focus() : openFilters(), s: actions.saved }[event.key];
+  if (action) { event.preventDefault(); action(); }
+});
 setIcons();
+applyDisplay();
 updateTheme();
 queryInput.maxLength = 200;
 loadCatalogue();
