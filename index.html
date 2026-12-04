@@ -9,13 +9,13 @@
   <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="./theme.js?v=20261204-11"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261204-11">
-  <link rel="stylesheet" href="./theme.css?v=20261204-11">
-  <link rel="stylesheet" href="./enhanced.css?v=20261204-11">
-  <link rel="stylesheet" href="./screensaver.css?v=20261204-11">
+  <script src="./theme.js?v=20261204-12"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261204-12">
+  <link rel="stylesheet" href="./theme.css?v=20261204-12">
+  <link rel="stylesheet" href="./enhanced.css?v=20261204-12">
+  <link rel="stylesheet" href="./screensaver.css?v=20261204-12">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script src="./app.js?v=20261204-11" type="module"></script>
+  <script src="./app.js?v=20261204-12" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to products</a>
@@ -167,46 +167,50 @@
     <div class="saver-ambient" aria-hidden="true">
       <canvas class="saver-wash" width="9" height="9"></canvas>
       <canvas class="saver-wash" width="9" height="9"></canvas>
+      <div class="saver-light"></div>
     </div>
     <div class="saver-frame">
-      <header class="saver-top">
-        <span class="saver-brand"><img class="brand-logo saver-logo" src="./assets/eyili-home-and-style.webp" width="104" height="104" alt=""><span>Eyili Home and Style</span></span>
-        <button class="saver-button" type="button" data-saver="close" aria-label="Exit screensaver" autofocus><span data-icon="close" aria-hidden="true"></span><span class="saver-exit-label">Exit screensaver</span></button>
-      </header>
-      <div class="saver-body">
-        <div class="saver-clock">
-          <time class="saver-time">
-            <span data-saver-hours aria-hidden="true"></span>
-            <span class="saver-time-detail" aria-hidden="true">
-              <span class="saver-period" data-saver-period></span>
-              <span class="saver-seconds">:<span data-saver-seconds></span></span>
-            </span>
-          </time>
-          <p class="saver-date" data-saver-date></p>
-        </div>
-        <div class="saver-stage" hidden>
-          <div class="saver-gallery" aria-hidden="true"></div>
-          <article class="saver-card">
-            <p class="saver-category" data-saver-category></p>
-            <h2 class="saver-name" data-saver-name></h2>
-            <p class="saver-price-line"><span class="saver-price" data-saver-price></span><span data-saver-brand></span></p>
-          </article>
-        </div>
-      </div>
-      <div class="saver-control-strip">
-        <div class="saver-progress" aria-hidden="true"><span class="saver-progress-fill"></span></div>
-        <div class="saver-controls">
-          <div class="saver-controls-main">
-            <button class="saver-button" type="button" data-saver="previous">Previous</button>
-            <button class="saver-button" type="button" data-saver="pause">Pause</button>
-            <button class="saver-button" type="button" data-saver="next">Next</button>
-            <span class="saver-index" aria-label="Product position"></span>
+      <figure class="saver-art" hidden>
+        <div class="saver-stage"></div>
+        <figcaption class="sr" data-saver-product></figcaption>
+      </figure>
+      <div class="saver-side">
+        <header class="saver-status">
+          <div class="saver-weather">
+            <svg class="saver-weather-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+            <div>
+              <div class="saver-temperature" data-saver-weather>—</div>
+              <div class="saver-weather-place">BMICH, Colombo</div>
+              <a class="saver-weather-source" href="https://api.met.no/" target="_blank" rel="noopener noreferrer" aria-label="Weather forecast provided by MET Norway">MET Norway</a>
+            </div>
           </div>
-          <button class="saver-button saver-button-accent" type="button" data-saver="product">View product <span data-icon="arrow"></span></button>
+          <time class="saver-time">
+            <span data-saver-hours aria-hidden="true"></span><span class="saver-seconds" aria-hidden="true">:<span data-saver-seconds></span></span><span class="saver-period" data-saver-period aria-hidden="true"></span>
+          </time>
+        </header>
+        <div class="saver-message">
+          <div class="saver-brand">
+            <img class="brand-logo saver-logo" src="./assets/eyili-home-and-style.webp" width="116" height="116" alt="">
+            <div>Eyili Home and Style<small>Product catalogue</small></div>
+          </div>
+          <h2 class="saver-heading">Find what<br><span>you need</span><b>.</b></h2>
+          <div class="saver-codes">
+            <a class="saver-scan" href="./">
+              <span class="saver-code"><img src="./catalogue-qr.png" width="492" height="492" alt=""></span>
+              Catalogue
+            </a>
+            <a class="saver-scan" href="https://www.facebook.com/profile.php?id=61588351076528" target="_blank" rel="noopener noreferrer">
+              <span class="saver-code">
+                <img src="./assets/facebook-qr.png" width="588" height="588" alt="">
+                <span class="saver-facebook-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 13h2.6l.4-3H14V8.1c0-.87.24-1.46 1.5-1.46h1.6V3.96c-.28-.04-1.23-.12-2.34-.12-2.31 0-3.89 1.41-3.89 4v2.23H8.25v3h2.62V21H14z"/></svg></span>
+              </span>
+              Facebook
+            </a>
+          </div>
         </div>
       </div>
+      <button class="saver-exit" type="button" data-saver="close" aria-label="Exit screensaver" title="Exit screensaver" autofocus><span data-icon="close" aria-hidden="true"></span></button>
     </div>
-    <p class="sr saver-announcement" role="status"></p>
   </dialog>
   <section id="print-area"></section>
   <div id="toast" class="toast" role="status" hidden></div>

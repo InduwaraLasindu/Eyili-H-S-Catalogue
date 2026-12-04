@@ -103,14 +103,14 @@ table.catalogue-table { width: 100%; border-collapse: collapse; border: var(--bo
 }
 :is(.control, .sort-control select, .search button, .quick button, .category,
     .active-filters button, .price-presets button, .card-tools button,
-    .filter-group summary, .saver-button, .feature-card > span) {
+    .filter-group summary, .saver-exit, .feature-card > span) {
   transition: background-color var(--motion-fast, 0s) ease-out,
               border-color var(--motion-fast, 0s) ease-out,
               color var(--motion-fast, 0s) ease-out,
               filter var(--motion-fast, 0s) ease-out,
               translate var(--motion-fast, 0s) ease-out;
 }
-:is(.control, .search button, .quick button, .card-tools button, .saver-button):active {
+:is(.control, .search button, .quick button, .card-tools button, .saver-exit):active {
   translate: 0 var(--motion-press, 0px);
 }
 :is(.product-card, .feature-card) { transition: translate var(--motion-fast, 0s) ease-out; }

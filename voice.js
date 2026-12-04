@@ -1,4 +1,4 @@
-import { normalize, planSearch, searchProducts } from './search.js?v=20261204-11';
+import { normalize, planSearch, searchProducts } from './search.js?v=20261204-12';
 
 const commonMishearings = [
   [/\b(?:cattles?|kettals?|keddles?|kettels?|ketels?|kettul|cat[ -]tles?)\b/gi, 'kettle'],
