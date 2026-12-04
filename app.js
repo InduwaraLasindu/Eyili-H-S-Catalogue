@@ -1,9 +1,9 @@
-import { createScreensaver } from './screensaver.js?v=20261204-7';
-import { createToolsUI } from './tools-ui.js?v=20261204-7';
-import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-7';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-7';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-7';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-7';
+import { createScreensaver } from './screensaver.js?v=20261204-8';
+import { createToolsUI } from './tools-ui.js?v=20261204-8';
+import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-8';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-8';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-8';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-8';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -902,7 +902,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-7');
+    const response = await fetch('./catalogue.json?v=20261204-8');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');

@@ -6,6 +6,7 @@
   --saver-red: #bf2c24;
   --saver-gold: #f8cb33;
   --saver-edge: #77748b;
+  --saver-wash-strength: .9;
   --cover-size: min(62vw, 35dvh, 23rem);
   --near-gap: 77%;
   --far-gap: 123%;
@@ -21,12 +22,6 @@
   max-height: none;
   border: 0;
   background-color: var(--saver-bg);
-  background-image: radial-gradient(ellipse at 10% 26%, #2543a661, transparent 58%),
-                    radial-gradient(ellipse at 100% 100%, #9d29235e, transparent 48%),
-                    linear-gradient(#090b1940, #090b195c),
-                    url("./assets/screensaver-backdrop.webp");
-  background-position: center;
-  background-size: cover;
   color: var(--saver-text);
   box-shadow: none;
   color-scheme: dark;
@@ -37,10 +32,37 @@
 :root[data-theme="amoled"] .screensaver {
   --saver-bg: #000;
   --saver-panel: #090a0d;
-  background-image: none;
-  box-shadow: none;
+  --saver-wash-strength: .47;
+}
+.saver-ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--saver-wash-strength);
+}
+.saver-wash {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  filter: blur(clamp(16px, 3vmin, 46px)) saturate(1.25);
+  opacity: 0;
+  transition: opacity .8s ease-in-out;
+}
+.saver-wash.is-current { opacity: 1; }
+.saver-ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #000b, #0008 52%, #000c);
+}
+:root[data-theme="amoled"] .saver-ambient {
+  -webkit-mask-image: radial-gradient(ellipse at center, #000, #000b 44%, transparent 72%);
+  mask-image: radial-gradient(ellipse at center, #000, #000b 44%, transparent 72%);
 }
 .saver-frame {
+  position: relative;
   width: min(1480px, 100%);
   min-height: 100%;
   box-sizing: border-box;
@@ -97,7 +119,7 @@
   padding: clamp(.65rem, 1.8dvh, 1.4rem) clamp(.65rem, 2.6vw, 2rem);
   border: 1px solid #a6bdff6e;
   border-radius: clamp(1rem, 3vw, 2.25rem);
-  background: linear-gradient(145deg, #2543a66b, #14182c4f 58%, #702a323d), #101322c9;
+  background: linear-gradient(145deg, #ffffff22, transparent 58%, #0003), #090c19a8;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow: inset 0 1px 0 #f1f2ff28, 0 18px 48px #0005;
@@ -214,12 +236,13 @@
 .saver-progress-pulse { background: linear-gradient(90deg, #ec6256, var(--saver-gold)); transform-origin: left; animation: saver-fill var(--saver-cycle, 10000ms) linear both; }
 @keyframes saver-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 :root[data-calm-motion="true"] .saver-progress { display: none; }
-:root[data-calm-motion="true"] .saver-art { transition: none; }
+:root[data-calm-motion="true"] :is(.saver-art, .saver-wash) { transition: none; }
+:root[data-contrast="true"] .saver-ambient { opacity: .4; }
 :root[data-contrast="true"] :is(.saver-clock, .saver-button, .saver-art[data-slot="0"]) { border-color: #bed8ee; }
 :root[data-contrast="true"] .saver-time [data-saver-hours] { background: none; color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .saver-progress { display: none; }
-  .saver-art { transition: none; }
+  .saver-art, .saver-wash { transition: none; }
 }
 @media (min-width: 600px) {
   .screensaver { --cover-size: min(40vw, 35dvh, 23rem); }
@@ -252,5 +275,6 @@
   .saver-card { gap: .22rem; }
 }
 @media (forced-colors: active) {
+  .saver-ambient { display: none; }
   .saver-time [data-saver-hours] { background: none; color: CanvasText; }
 }

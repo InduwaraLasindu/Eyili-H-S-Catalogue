@@ -15,6 +15,7 @@ export function createScreensaver({
   const hoursMinutes = find('[data-saver-hours]');
   const seconds = find('[data-saver-seconds]');
   const dateLabel = find('[data-saver-date]');
+  const washes = [...dialog.querySelectorAll('.saver-wash')];
   const stage = find('.saver-stage');
   const gallery = find('.saver-gallery');
   const card = find('.saver-card');
@@ -41,6 +42,8 @@ export function createScreensaver({
   let swipeStart;
   let swiped = false;
   let lastActivity = Date.now();
+  let washRequest = 0;
+  let incomingWash = 0;
   const covers = new Map();
 
   function allowsMotion() {
@@ -115,11 +118,37 @@ export function createScreensaver({
     }, galleryMotion);
   }
 
+  function showBackdrop(image) {
+    const request = ++washRequest;
+    if (!image) {
+      for (const wash of washes) wash.classList.remove('is-current');
+      return;
+    }
+
+    const paint = () => {
+      if (!dialog.open || washRequest !== request) return;
+      if (!image.naturalWidth) { showBackdrop(); return; }
+      const wash = washes[incomingWash];
+      const context = wash.getContext('2d');
+      if (!context) return;
+      // Sample the loaded thumbnail at low resolution to diffuse detail across the backdrop.
+      context.imageSmoothingQuality = 'high';
+      context.clearRect(0, 0, wash.width, wash.height);
+      context.drawImage(image, 0, 0, wash.width, wash.height);
+      washes[1 - incomingWash].classList.remove('is-current');
+      wash.classList.add('is-current');
+      incomingWash = 1 - incomingWash;
+    };
+    if (image.complete) paint();
+    else image.decode().then(paint, paint);
+  }
+
   function showProduct(announce = false, direction = 0) {
     const product = products[position];
     if (!product) {
       stage.hidden = true;
       controls.hidden = true;
+      showBackdrop();
       return;
     }
     stage.hidden = false;
@@ -131,6 +160,7 @@ export function createScreensaver({
     priceLabel.textContent = price(product);
     indexLabel.textContent = (position + 1) + ' / ' + products.length;
     renderGallery(direction);
+    showBackdrop(gallery.hidden ? undefined : covers.get(product.id)?.firstElementChild);
     if (direction && allowsMotion()) {
       for (const animation of card.getAnimations()) animation.cancel();
       card.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], {
@@ -269,6 +299,7 @@ export function createScreensaver({
     clearTimeout(retireTimer);
     gallery.replaceChildren();
     covers.clear();
+    showBackdrop();
     swipeStart = undefined;
     swiped = false;
     resetIdle();
