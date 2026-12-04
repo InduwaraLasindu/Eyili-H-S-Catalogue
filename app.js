@@ -1,9 +1,10 @@
-import { createScreensaver } from './screensaver.js?v=20261204-9';
-import { createToolsUI } from './tools-ui.js?v=20261204-9';
-import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-9';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-9';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-9';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-9';
+import { createScreensaver } from './screensaver.js?v=20261204-10';
+import { createToolsUI } from './tools-ui.js?v=20261204-10';
+import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-10';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-10';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-10';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-10';
+import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261204-10';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -57,6 +58,7 @@ const toolPrefs = { ...toolDefaults, ...readLocal('tools', {}) };
 let workspace = sanitizeWorkspace(readLocal('workspace', {}));
 if (['all', 'any', 'exact'].includes(parameters.get('mode'))) toolPrefs.searchMode = parameters.get('mode');
 const readProductIds = value => new Set((value || '').split(',').filter(id => /^\d{3,6}$/.test(id)).map(canonicalProductId));
+const readBag = value => packingBags.has(value) ? value : '';
 const linkCompare = [...readProductIds(parameters.get('compare'))].slice(0, 3);
 const sharedIds = parameters.has('ids') ? readProductIds(parameters.get('ids')) : null;
 
@@ -70,6 +72,7 @@ const initialSort = parameters.get('sort') ?? preferences.sort;
 const savedData = readLocal('saved', []);
 const compareData = readLocal('compare', []);
 const state = {
+  bag: readBag(parameters.get('bag')),
   query: (parameters.get('q') || '').slice(0, 200),
   category: Object.hasOwn(categories, parameters.get('category')) ? parameters.get('category') : '',
   sort: sorts.includes(initialSort) ? initialSort : 'relevance',
@@ -212,6 +215,7 @@ function renderChips() {
   if (state.query) entries.push(['query', '', state.query]);
   if (state.savedOnly) entries.push(['saved', '', 'Saved only']);
   if (state.category) entries.push(['category', '', categories[state.category]]);
+  if (state.bag) entries.push(['bag', '', bagName(state.bag)]);
   if (state.min !== null) entries.push(['min', '', 'From ' + money(state.min)]);
   if (state.max !== null) entries.push(['max', '', 'Up to ' + money(state.max)]);
   for (const key of facetKeys) for (const value of state.facets[key]) entries.push([key, value, value]);
@@ -267,6 +271,11 @@ function highlightedTitle(product) {
   ).join('');
 }
 
+function bagBadge(product) {
+  const label = productBagLabel(product.id);
+  return label ? '<small class="product-bag">' + escape(label) + '</small>' : '';
+}
+
 function card(product, index) {
   const brand = product.brand || 'Brand not shown';
   return `
@@ -276,6 +285,7 @@ function card(product, index) {
       <div class="card-content">
         <h3><button class="card-open" type="button" data-product="${product.id}">${highlightedTitle(product)}</button></h3>
         <p class="card-bylines">${escape(brand)}</p>
+        ${bagBadge(product)}
         ${toolPrefs.explain && state.query ? '<p class="match-note">' + escape(explainMatch(product, queryPlan, toolPrefs.personalSearch ? workspace.notes[product.id] : null)) + '</p>' : ''}
         <p class="card-highlight">${escape(product.highlights.slice(0, 2).join(' · '))}</p>
         <div class="card-tools">${productTools(product)}</div>
@@ -323,7 +333,7 @@ function renderResultList() {
     : '<h3 id="group-' + key + '" class="group-heading" tabindex="-1">' + escape(categories[key]) + '</h3>';
   const table = state.view === 'table';
   const template = table ? product => '<tr><td><button class="card-open" type="button" data-product="' + product.id + '">' + highlightedTitle(product)
-    + '</button></td><td>' + escape(product.brand || '—') + '</td><td>' + price(product)
+    + '</button>' + bagBadge(product) + '</td><td>' + escape(product.brand || '—') + '</td><td>' + price(product)
     + '</td><td><div class="card-tools">' + productTools(product) + '</div></td></tr>' : card;
   const markup = groups.length ? groups.map(key => header(key, table) + visible.filter(product => product.category === key).map(template).join('')).join('') : visible.map(template).join('');
   const grid = $('result-grid');
@@ -360,6 +370,18 @@ function applyDisplay() {
   }
 }
 
+function scopeMatches(matches) {
+  return matches.filter(({ product }) => (!state.bag || productBags.get(product.id)?.has(state.bag)) && matchesAdvanced(product, state, workspace));
+}
+
+function renderPacking() {
+  if (!packingEnabled) return;
+  $('bag-filter').value = state.bag;
+  const unmatched = packingBags.get(state.bag) || [];
+  $('packing-unmatched').hidden = !unmatched.length;
+  $('packing-unmatched-items').innerHTML = unmatched.map(name => '<li>' + escape(name) + '</li>').join('');
+}
+
 function render() {
   if (!ready) return;
   const nextQuery = state.query.trim();
@@ -368,7 +390,7 @@ function render() {
     rankedMatches = searchProducts(catalogue, queryPlan, { mode: toolPrefs.searchMode, personal: toolPrefs.personalSearch ? workspace.notes : {} });
     rankedQuery = nextQuery;
   }
-  const scoped = rankedMatches.filter(({ product }) => matchesAdvanced(product, state, workspace));
+  const scoped = scopeMatches(rankedMatches);
   results = sortRefinements(sortMatches(scoped.filter(({ product }) => matchesFilters(product, state)), state.sort), state, workspace, toolPrefs);
   state.page = Math.min(state.page, Math.max(1, Math.ceil(results.length / toolPrefs.batch)));
   updateFilters(scoped);
@@ -396,6 +418,7 @@ function render() {
     }
   }
   renderPagination();
+  renderPacking();
   syncButtons();
   if (dialog.open && dialog.dataset.kind === 'filters') {
     $('dialog-footer').querySelector('[data-action="close"]').textContent = `Show ${results.length} ${results.length === 1 ? 'product' : 'products'}`;
@@ -472,6 +495,7 @@ function openDetail(product) {
       </figure>
       <div>
         <span class="price">${price(product)}</span>
+        ${bagBadge(product)}
         <h3>Product highlights</h3>
         <ul>${product.highlights.map(item => `<li>${escape(item)}</li>`).join('')}</ul>
         <dl>${descriptionList.map(([name, value]) => `<dt>${name}</dt><dd>${escape(value)}</dd>`).join('')}</dl>
@@ -521,12 +545,13 @@ function openFilters() {
 
 function clearFilters(allowUndo = true) {
   if (allowUndo) undoFilters = {
-    category: state.category, min: state.min, max: state.max, advanced: { ...state.advanced },
+    category: state.category, bag: state.bag, min: state.min, max: state.max, advanced: { ...state.advanced },
     facets: Object.fromEntries(facetKeys.map(key => [key, new Set(state.facets[key])]))
   };
   state.advanced = { ...filterDefaults };
   filterLookup = '';
   state.category = '';
+  state.bag = '';
   state.min = null;
   state.max = null;
   for (const key of facetKeys) state.facets[key].clear();
@@ -549,6 +574,7 @@ function sharedUrl(product) {
   if (state.advanced.requireAll) url.searchParams.set('allValues', '1');
   if (state.sort === 'target') url.searchParams.set('target', toolPrefs.target);
   if (state.category) url.searchParams.set('category', state.category);
+  if (state.bag) url.searchParams.set('bag', state.bag);
   if (state.sort !== 'relevance') url.searchParams.set('sort', state.sort);
   for (const key of moneyOptions) if (state[key] !== null) url.searchParams.set(key, state[key]);
   for (const key of facetKeys) for (const value of state.facets[key]) url.searchParams.append(key, value);
@@ -823,6 +849,7 @@ document.addEventListener('click', event => {
     else if (Object.hasOwn(filterDefaults, data.remove)) state.advanced[data.remove] = filterDefaults[data.remove];
     else if (data.remove === 'saved') state.savedOnly = false;
     else if (data.remove === 'category') state.category = '';
+    else if (data.remove === 'bag') state.bag = '';
     else if (moneyOptions.includes(data.remove)) state[data.remove] = null;
     else state.facets[data.remove]?.delete(data.value);
     rerender();
@@ -832,7 +859,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('input', event => {
   const target = event.target;
-  if (target.id === 'facet-search') { filterLookup = target.value.toLowerCase().trim(); updateFilters(rankedMatches.filter(({ product }) => matchesAdvanced(product, state, workspace))); }
+  if (target.id === 'facet-search') { filterLookup = target.value.toLowerCase().trim(); updateFilters(scopeMatches(rankedMatches)); }
   if (target === queryInput) {
     if (event.isComposing) return;
     clearTimeout(scheduled);
@@ -853,6 +880,7 @@ document.addEventListener('change', event => {
     $('result-page').focus();
     return;
   }
+  if (input.id === 'bag-filter') { state.bag = readBag(input.value); return rerender(); }
   if (input.id === 'voice-alternative') {
     $('voice-edit').value = voiceOptions[Number(input.value)].query;
     return;
@@ -903,7 +931,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-9');
+    const response = await fetch('./catalogue.json?v=20261204-10');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');
@@ -918,6 +946,11 @@ async function loadCatalogue() {
     ]));
     for (const key of facetKeys) state.facets[key] = new Set([...state.facets[key]].filter(value => facetValues[key].includes(value)));
     initializeFilters();
+    if (packingEnabled) {
+      $('bag-filter').innerHTML = selectedOption('', 'All bags', state.bag)
+        + [...packingBags.keys()].map(number => selectedOption(number, bagName(number), state.bag)).join('');
+      $('packing-filter').hidden = false;
+    }
     ready = true;
     screensaver.resetIdle();
     queryInput.value = state.query;
@@ -950,6 +983,7 @@ function clearScopes() {
 function applySearchSnapshot(queryString) {
   const params = new URLSearchParams(queryString);
   clearScopes();
+  state.bag = readBag(params.get('bag'));
   state.category = Object.hasOwn(categories, params.get('category')) ? params.get('category') : '';
   state.min = amount(params.get('min'));
   state.max = amount(params.get('max'));

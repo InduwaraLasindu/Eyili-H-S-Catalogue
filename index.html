@@ -8,13 +8,13 @@
   <title>Eyili H&amp;S — Product Catalogue</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23d72b20' d='M0 0h48v48H0z'/%3E%3Cpath fill='%23fff9ef' d='M10 9h25v7H18v5h14v7H18v5h17v7H10z'/%3E%3C/svg%3E">
   <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="./theme.js?v=20261204-9"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261204-9">
-  <link rel="stylesheet" href="./theme.css?v=20261204-9">
-  <link rel="stylesheet" href="./enhanced.css?v=20261204-9">
-  <link rel="stylesheet" href="./screensaver.css?v=20261204-9">
+  <script src="./theme.js?v=20261204-10"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261204-10">
+  <link rel="stylesheet" href="./theme.css?v=20261204-10">
+  <link rel="stylesheet" href="./enhanced.css?v=20261204-10">
+  <link rel="stylesheet" href="./screensaver.css?v=20261204-10">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script src="./app.js?v=20261204-9" type="module"></script>
+  <script src="./app.js?v=20261204-10" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to products</a>
@@ -106,6 +106,10 @@
           </div>
         </aside>
         <div class="products-region">
+          <div class="packing-filter" id="packing-filter" hidden>
+            <label for="bag-filter">Bag</label>
+            <select class="control" id="bag-filter"><option value="">All bags</option></select>
+          </div>
           <div class="results-tools" id="results-tools" tabindex="-1">
             <div class="results-left">
               <button type="button" class="control phone-filters" data-action="filters"><span data-icon="filter"></span> Filters<span id="filter-count" class="counter" hidden></span></button>
@@ -137,6 +141,11 @@
             <div id="result-pages" class="results-pages" hidden></div>
             <p id="visible-count"></p>
           </div>
+          <section class="packing-unmatched" id="packing-unmatched" aria-labelledby="packing-unmatched-title" hidden>
+            <h3 id="packing-unmatched-title">Packing sheet entries to check</h3>
+            <p>These entries have no confirmed catalogue match.</p>
+            <ul id="packing-unmatched-items"></ul>
+          </section>
         </div>
       </div>
     </section>
