@@ -8,12 +8,13 @@
   <title>Eyili H&amp;S — Product Catalogue</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23d72b20' d='M0 0h48v48H0z'/%3E%3Cpath fill='%23fff9ef' d='M10 9h25v7H18v5h14v7H18v5h17v7H10z'/%3E%3C/svg%3E">
   <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="./theme.js?v=20261204-3"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261204-3">
-  <link rel="stylesheet" href="./theme.css?v=20261204-3">
-  <link rel="stylesheet" href="./enhanced.css?v=20261204-3">
+  <script src="./theme.js?v=20261204-4"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261204-4">
+  <link rel="stylesheet" href="./theme.css?v=20261204-4">
+  <link rel="stylesheet" href="./enhanced.css?v=20261204-4">
+  <link rel="stylesheet" href="./screensaver.css?v=20261204-4">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script src="./app.js?v=20261204-3" type="module"></script>
+  <script src="./app.js?v=20261204-4" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to products</a>
@@ -31,6 +32,7 @@
         <button class="control header-button" data-action="compare" aria-label="Compare products">
           <span data-icon="compare"></span><span class="header-label">Compare</span><span id="compare-count" class="counter">0</span>
         </button>
+        <button class="control icon-control" type="button" data-action="screensaver" aria-label="Open screensaver" aria-haspopup="dialog" title="Screensaver"><span data-icon="screensaver"></span></button>
         <button class="control icon-control qr-trigger" data-action="catalogue-qr" aria-label="Show catalogue QR code" aria-haspopup="dialog" title="Catalogue QR code"><span data-icon="qr"></span></button>
         <button class="control icon-control" data-action="settings" aria-label="Catalogue settings" title="Catalogue settings"><span data-icon="settings"></span></button>
       </nav>
@@ -147,6 +149,44 @@
     <div class="dialog-header"><h2 id="dialog-title"></h2><button type="button" class="control icon-control" data-action="close" aria-label="Close dialog" autofocus><span data-icon="close"></span></button></div>
     <div id="dialog-body" class="dialog-body"></div>
     <div id="dialog-footer" class="dialog-footer" hidden></div>
+  </dialog>
+  <dialog class="screensaver" id="screensaver" aria-label="Catalogue screensaver">
+    <div class="saver-frame">
+      <header class="saver-top">
+        <span class="saver-brand">Eyili H&amp;S</span>
+        <button class="saver-button" type="button" data-saver="close" autofocus><span data-icon="close"></span> Exit screensaver</button>
+      </header>
+      <div class="saver-body">
+        <div class="saver-clock">
+          <time class="saver-time"><span data-saver-hours aria-hidden="true"></span><span class="saver-seconds" aria-hidden="true">:<span data-saver-seconds></span></span></time>
+          <p class="saver-date" data-saver-date></p>
+        </div>
+        <div class="saver-stage"></div>
+      </div>
+      <div class="saver-control-strip">
+        <div class="saver-progress" aria-hidden="true"><span class="saver-progress-fill"></span></div>
+        <div class="saver-controls">
+          <div class="saver-controls-main">
+            <button class="saver-button" type="button" data-saver="previous">Previous</button>
+            <button class="saver-button" type="button" data-saver="pause">Pause</button>
+            <button class="saver-button" type="button" data-saver="next">Next</button>
+            <span class="saver-index" aria-label="Product position"></span>
+          </div>
+          <button class="saver-button saver-button-accent" type="button" data-saver="product">View product <span data-icon="arrow"></span></button>
+        </div>
+      </div>
+    </div>
+    <p class="sr saver-announcement" role="status"></p>
+    <template>
+      <article class="saver-card">
+        <figure class="saver-art"><img alt="" width="440" height="440" decoding="async"></figure>
+        <div class="saver-meta">
+          <p class="saver-category" data-saver-category></p>
+          <h2 class="saver-name" data-saver-name></h2>
+          <p class="saver-price-line"><span class="saver-price" data-saver-price></span><span data-saver-brand></span></p>
+        </div>
+      </article>
+    </template>
   </dialog>
   <section id="print-area"></section>
   <div id="toast" class="toast" role="status" hidden></div>

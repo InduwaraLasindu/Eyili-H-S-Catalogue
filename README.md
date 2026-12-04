@@ -8,6 +8,8 @@ A static catalogue for phones, tablets, and desktops. Each record corresponds to
 
 Use **Tools** beside the product results for advanced search, filters, collections, accessibility, voice options, exports, and offline browsing. See the [120-feature plan and verification guide](FEATURES.md). The theme control cycles through Light, Dark, and AMOLED Black. **Catalogue settings** also offers System appearance. Use the QR button in the header to scan, download, or copy the link to the public catalogue.
 
+The header’s screensaver button opens a full-page clock with seconds and a rotating display of catalogue products. It also starts after three idle minutes by default. Change the delay or turn off automatic start in **Catalogue settings**. Use the on-screen controls to pause, change slides, or open the current product. Press **Esc** or select **Exit screensaver** to return to browsing.
+
 Voice search combines recognized phrases, ranks alternative transcripts against the catalogue, and handles spoken prices and measurements. For example, “cattle under two thousand rupees” can return kettles below Rs. 2,000. Partial transcripts are offered for review. The Voice panel allows reviewing results and disabling sound-alike correction.
 
 ## Run locally

@@ -1,8 +1,9 @@
-import { createToolsUI } from './tools-ui.js?v=20261204-3';
-import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-3';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-3';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-3';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-3';
+import { createScreensaver } from './screensaver.js?v=20261204-4';
+import { createToolsUI } from './tools-ui.js?v=20261204-4';
+import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-4';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-4';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-4';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-4';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -22,6 +23,7 @@ const icons = {
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
   grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
   down: '<path d="M12 4v15m-6-6 6 6 6-6"/>',
+  screensaver: '<rect x="2" y="3" width="20" height="15" rx="1.5"/><path d="M8 22h8m-4-4v4"/><circle cx="12" cy="10.5" r="4"/><path d="M12 8v2.5l1.5 1"/>',
   qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-3m-4 0v-3m7-4h-1"/><path d="M6 6h1m10 0h1M6 17h1"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
   moon: '<path d="M20.8 15.1A8.7 8.7 0 0 1 8.9 3.2a9 9 0 1 0 11.9 11.9Z"/>',
@@ -50,6 +52,7 @@ const themeCycle = { light: 'dark', dark: 'amoled', amoled: 'light' };
 const languages = { 'en-US': 'English (US)', 'en-LK': 'English (Sri Lanka)', 'en-GB': 'English (UK)', 'si-LK': 'Sinhala', 'ta-LK': 'Tamil' };
 const parameters = new URLSearchParams(location.search);
 const preferences = readLocal('preferences', {});
+const screensaverDelays = { '0': 'Off', '1': '1 minute', '3': '3 minutes', '5': '5 minutes', '10': '10 minutes' };
 const toolPrefs = { ...toolDefaults, ...readLocal('tools', {}) };
 let workspace = sanitizeWorkspace(readLocal('workspace', {}));
 if (['all', 'any', 'exact'].includes(parameters.get('mode'))) toolPrefs.searchMode = parameters.get('mode');
@@ -81,6 +84,7 @@ const state = {
   page: 1,
   view: ['list', 'table'].includes(preferences.view) ? preferences.view : 'grid',
   density: preferences.density === 'compact' ? 'compact' : 'comfortable',
+  screensaverMinutes: Object.hasOwn(screensaverDelays, preferences.screensaverMinutes) ? String(preferences.screensaverMinutes) : '3',
   lang: Object.hasOwn(languages, preferences.lang) ? preferences.lang : 'en-US',
   limit: [12, 24, 48].includes(toolPrefs.batch) ? toolPrefs.batch : step
 };
@@ -118,8 +122,8 @@ function selectedOption(value, label, current) {
 }
 
 function persistPreferences() {
-  const { sort, view, density, lang } = state;
-  saveLocal('preferences', { sort, view, density, lang });
+  const { sort, view, density, lang, screensaverMinutes } = state;
+  saveLocal('preferences', { sort, view, density, lang, screensaverMinutes });
 }
 
 function initializeFilters() {
@@ -498,6 +502,7 @@ function openSettings() {
       <label>Theme <select data-setting="theme" aria-label="Theme">${Object.entries(themeOptions).map(([key, name]) => selectedOption(key, name, themeChoice)).join('')}</select></label>
       <label>Product view <select data-setting="view">${selectedOption('grid', 'Grid', state.view)}${selectedOption('list', 'List', state.view)}${selectedOption('table', 'Table', state.view)}</select></label>
       <label>Grid spacing <select data-setting="density">${selectedOption('comfortable', 'Comfortable', state.density)}${selectedOption('compact', 'Compact', state.density)}</select></label>
+      <label>Screensaver starts after <select data-setting="screensaverMinutes" aria-label="Screensaver starts after">${Object.entries(screensaverDelays).map(([key, label]) => selectedOption(key, label, state.screensaverMinutes)).join('')}</select></label>
       <label>Voice language <select data-setting="lang">${Object.entries(languages).map(([value, title]) => selectedOption(value, title, state.lang)).join('')}</select></label>
       <p>Preferences and saved products stay in this browser. Voice recognition uses your browser’s speech service where supported.</p>
     </div>`, '<button type="button" class="control" data-action="close">Done</button>');
@@ -730,6 +735,10 @@ function toggleProduct(id, key) {
 const actions = {
   theme: () => updateTheme(themeCycle[document.documentElement.dataset.theme]),
   'catalogue-qr': openCatalogueQr,
+  screensaver: () => {
+    recognition?.cancel();
+    screensaver.open();
+  },
   'copy-catalogue-url': copyCatalogueUrl,
   'cancel-voice': () => recognition?.cancel(),
   'retry-voice': startVoice,
@@ -843,6 +852,12 @@ document.addEventListener('change', event => {
     return;
   }
   if (input.dataset.setting === 'theme') return updateTheme(input.value);
+  if (input.dataset.setting === 'screensaverMinutes' && Object.hasOwn(screensaverDelays, input.value)) {
+    state.screensaverMinutes = input.value;
+    persistPreferences();
+    screensaver.resetIdle();
+    return;
+  }
   if (input === $('sort') || input.dataset.setting) {
     state[input.dataset.setting || 'sort'] = input.value;
     persistPreferences();
@@ -882,7 +897,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-3');
+    const response = await fetch('./catalogue.json?v=20261204-4');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');
@@ -898,6 +913,7 @@ async function loadCatalogue() {
     for (const key of facetKeys) state.facets[key] = new Set([...state.facets[key]].filter(value => facetValues[key].includes(value)));
     initializeFilters();
     ready = true;
+    screensaver.resetIdle();
     queryInput.value = state.query;
     render();
     const linked = byId.get(parameters.get('product'));
@@ -957,6 +973,21 @@ const toolsUI = createToolsUI({
   persistPreferences, clearFilters, clearScopes, applySearchSnapshot, sharedUrl, scrollToProducts, saveLocal, reviewVoice, startVoice
 });
 
+const screensaver = createScreensaver({
+  dialog: $('screensaver'),
+  getProducts: () => {
+    const hidden = new Set(workspace.hidden);
+    return catalogue.filter(product => !hidden.has(product.id)).sort((a, b) => a.rank - b.rank);
+  },
+  getIdleDelay: () => Number(state.screensaverMinutes) * 60000,
+  isBusy: () => !ready || dialog.open || Boolean(recognition),
+  openProduct: openDetail,
+  imageUrl: thumb,
+  price,
+  category: product => categories[product.category],
+  showImages: () => !toolPrefs.dataSaver
+});
+
 document.querySelector('[data-skip-filters]').addEventListener('click', event => {
   if (!ready) return;
   event.preventDefault();
@@ -964,7 +995,7 @@ document.querySelector('[data-skip-filters]').addEventListener('click', event =>
   else openFilters();
 });
 document.addEventListener('keydown', event => {
-  if (!ready || !toolPrefs.shortcuts || dialog.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey
+  if (!ready || !toolPrefs.shortcuts || dialog.open || screensaver.isOpen() || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey
       || event.target.closest?.('input, select, textarea, [contenteditable]')) return;
   const action = { '/': () => queryInput.focus(), '?': () => toolsUI.openPanel('Help'), f: () => desktopLayout.matches ? $('facet-search').focus() : openFilters(), s: actions.saved }[event.key];
   if (action) { event.preventDefault(); action(); }
