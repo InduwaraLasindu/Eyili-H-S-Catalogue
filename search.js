@@ -1,4 +1,4 @@
-import { categories, featureRules, featured, synonyms } from './catalogue.config.js?v=20261204-4';
+import { categories, featureRules, featured, synonyms } from './catalogue.config.js?v=20261204-5';
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const ignore = new Set('a an the i me my for with of in is and or want need looking look find show give something thing item please get to can could use using be by which what that this would you how it one any rs lkr rupee rupees price around under below over above between'.split(' '));
