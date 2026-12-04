@@ -160,7 +160,16 @@
     color: transparent;
   }
 }
-.saver-seconds { color: var(--saver-gold); font-size: .44em; letter-spacing: -.04em; }
+.saver-time-detail { position: relative; font-size: .44em; letter-spacing: -.04em; }
+.saver-period {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + .25em);
+  font-size: clamp(.75rem, .46em, 1.5rem);
+  letter-spacing: .055em;
+  line-height: 1;
+}
+.saver-seconds { color: var(--saver-gold); }
 .saver-date { margin-top: .38rem; color: var(--saver-muted); font-size: clamp(.85rem, 1.8vw, 1.18rem); }
 .saver-stage {
   width: min(100%, 68rem);

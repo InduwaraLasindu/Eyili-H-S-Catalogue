@@ -81,23 +81,32 @@ export function toCSV(rows) {
 
 const records = value => Array.isArray(value) ? value : [];
 const string = (value, length) => typeof value === 'string' ? value.trim().slice(0, length) : '';
+// Preserve links and personal data for listings merged into an existing product.
+const mergedProductIds = new Map([['041', '008'], ['018', '138'], ['164', '043']]);
+export const canonicalProductId = id => mergedProductIds.get(id) ?? id;
 export const createId = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 
 export function sanitizeWorkspace(source, validId = id => /^\d{3,6}$/.test(id)) {
   const obj = source && typeof source === 'object' ? source : {};
-  const ids = value => [...new Set(records(value).filter(id => typeof id === 'string' && validId(id)))].slice(0, 800);
+  const ids = value => [...new Set(records(value).map(canonicalProductId).filter(id => typeof id === 'string' && validId(id)))].slice(0, 800);
   const named = (value, mapper) => records(value).slice(0, 100).flatMap(item => {
     const name = string(item?.name, 60);
     if (!name) return [];
     const id = string(item.id, 80);
     return [{ id: /^[a-z0-9-]+$/i.test(id) ? id : createId(), name, ...mapper(item) }];
   });
-  const notes = Object.fromEntries(Object.entries(obj.notes && typeof obj.notes === 'object' ? obj.notes : {})
-    .filter(([id]) => validId(id)).slice(0, 800)
-    .map(([id, value]) => [id, {
-      note: string(value?.note, 800),
-      tags: [...new Set(records(value?.tags).map(tag => string(tag, 32)).filter(Boolean))].slice(0, 12)
-    }]));
+  const notes = {};
+  const noteEntries = Object.entries(obj.notes && typeof obj.notes === 'object' ? obj.notes : {});
+  for (const [id, value] of noteEntries.filter(([id]) => validId(canonicalProductId(id))).slice(0, 800)) {
+    const productId = canonicalProductId(id);
+    const previous = notes[productId];
+    const note = string(value?.note, 800);
+    const tags = records(value?.tags).map(tag => string(tag, 32)).filter(Boolean);
+    notes[productId] = {
+      note: [...new Set([previous?.note, note].filter(Boolean))].join('\n\n').slice(0, 800),
+      tags: [...new Set([...(previous?.tags || []), ...tags])].slice(0, 12)
+    };
+  }
   return {
     collections: named(obj.collections, item => ({ items: ids(item.items) })),
     searches: named(obj.searches, item => ({ queryString: string(item.queryString, 2500) })),

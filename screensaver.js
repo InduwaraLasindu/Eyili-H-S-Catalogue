@@ -1,7 +1,7 @@
 const slideDuration = 10000;
 const galleryMotion = 820;
 const clockFormat = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h12'
 });
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
@@ -14,6 +14,7 @@ export function createScreensaver({
   const clock = find('.saver-time');
   const hoursMinutes = find('[data-saver-hours]');
   const seconds = find('[data-saver-seconds]');
+  const dayPeriod = find('[data-saver-period]');
   const dateLabel = find('[data-saver-date]');
   const washes = [...dialog.querySelectorAll('.saver-wash')];
   const stage = find('.saver-stage');
@@ -56,6 +57,7 @@ export function createScreensaver({
     const currentMinute = parts.hour + ':' + parts.minute;
     if (hoursMinutes.textContent !== currentMinute) hoursMinutes.textContent = currentMinute;
     if (seconds.textContent !== parts.second) seconds.textContent = parts.second;
+    if (dayPeriod.textContent !== parts.dayPeriod) dayPeriod.textContent = parts.dayPeriod;
     clock.dateTime = now.toISOString();
     clock.setAttribute('aria-label', clockFormat.format(now));
     const today = dateFormat.format(now);

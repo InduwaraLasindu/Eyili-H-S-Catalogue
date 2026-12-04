@@ -1,9 +1,9 @@
-import { createScreensaver } from './screensaver.js?v=20261204-8';
-import { createToolsUI } from './tools-ui.js?v=20261204-8';
-import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-8';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-8';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-8';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-8';
+import { createScreensaver } from './screensaver.js?v=20261204-9';
+import { createToolsUI } from './tools-ui.js?v=20261204-9';
+import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-9';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-9';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-9';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-9';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -56,8 +56,9 @@ const screensaverDelays = { '0': 'Off', '1': '1 minute', '5': '5 minutes', '10':
 const toolPrefs = { ...toolDefaults, ...readLocal('tools', {}) };
 let workspace = sanitizeWorkspace(readLocal('workspace', {}));
 if (['all', 'any', 'exact'].includes(parameters.get('mode'))) toolPrefs.searchMode = parameters.get('mode');
-const linkCompare = (parameters.get('compare') || '').split(',').filter(id => /^\d{3,6}$/.test(id)).slice(0, 3);
-const sharedIds = parameters.has('ids') ? new Set((parameters.get('ids') || '').split(',').filter(id => /^\d{3,6}$/.test(id))) : null;
+const readProductIds = value => new Set((value || '').split(',').filter(id => /^\d{3,6}$/.test(id)).map(canonicalProductId));
+const linkCompare = [...readProductIds(parameters.get('compare'))].slice(0, 3);
+const sharedIds = parameters.has('ids') ? readProductIds(parameters.get('ids')) : null;
 
 const countFormat = new Intl.NumberFormat('en-LK');
 const sourceUrl = product => originalBase + product.source.split('/').map(encodeURIComponent).join('/');
@@ -75,9 +76,9 @@ const state = {
   min: amount(parameters.get('min')),
   max: amount(parameters.get('max')),
   facets: Object.fromEntries(facetKeys.map(key => [key, new Set(parameters.getAll(key))])),
-  saved: new Set(Array.isArray(savedData) ? savedData : []),
+  saved: new Set(Array.isArray(savedData) ? savedData.map(canonicalProductId) : []),
   savedOnly: false,
-  compare: new Set(linkCompare.length ? linkCompare : Array.isArray(compareData) ? compareData.slice(0, 3) : []),
+  compare: new Set(linkCompare.length ? linkCompare : Array.isArray(compareData) ? [...new Set(compareData.map(canonicalProductId))].slice(0, 3) : []),
   collection: '', compareOnly: false, hiddenOnly: false, sharedList: sharedIds,
   listName: (parameters.get('list') || 'Shared list').slice(0, 60),
   advanced: readAdvanced(parameters),
@@ -902,7 +903,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-8');
+    const response = await fetch('./catalogue.json?v=20261204-9');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');
@@ -921,7 +922,7 @@ async function loadCatalogue() {
     screensaver.resetIdle();
     queryInput.value = state.query;
     render();
-    const linked = byId.get(parameters.get('product'));
+    const linked = byId.get(canonicalProductId(parameters.get('product')));
     if (linked) openDetail(linked);
     else if (linkCompare.length && state.compare.size) openComparison();
     toolsUI.startOffline(response.headers.get('X-Eyili-Cached') === '1');
@@ -959,7 +960,7 @@ function applySearchSnapshot(queryString) {
   toolPrefs.searchMode = ['any','exact'].includes(params.get('mode')) ? params.get('mode') : 'all';
   if (amount(params.get('target')) !== null) toolPrefs.target = amount(params.get('target'));
   if (params.has('ids')) {
-    state.sharedList = new Set((params.get('ids') || '').split(',').filter(id => byId.has(id)));
+    state.sharedList = new Set([...readProductIds(params.get('ids'))].filter(id => byId.has(id)));
     state.listName = (params.get('list') || 'Shared list').slice(0, 60);
   }
   for (const key of facetKeys) state.facets[key] = new Set(params.getAll(key).filter(value => facetValues[key].includes(value)));

@@ -1,5 +1,5 @@
-import { createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261204-8';
-import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261204-8';
+import { canonicalProductId, createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261204-9';
+import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261204-9';
 
 const tabs = ['Search', 'Filters', 'Discover', 'Lists', 'View', 'Voice', 'Data', 'Help'];
 const searchModes = { all: 'All words and related terms', any: 'Any word', exact: 'Exact words' };
@@ -409,10 +409,10 @@ export function createToolsUI(ctx) {
       const incoming = sanitizeWorkspace(decoded.workspace, id => ctx.byId.has(id));
       ctx.workspace = mergeWorkspaces(ctx.workspace, incoming);
       if (Array.isArray(decoded.saved)) {
-        state.saved = new Set([...state.saved, ...decoded.saved.filter(id => ctx.byId.has(id))]);
+        state.saved = new Set([...state.saved, ...decoded.saved.map(canonicalProductId).filter(id => ctx.byId.has(id))]);
         ctx.saveLocal('saved', [...state.saved]);
       }
-      if (Array.isArray(decoded.compare)) updateCompare([...new Set([...state.compare, ...decoded.compare.filter(id => ctx.byId.has(id))])].slice(0, 3));
+      if (Array.isArray(decoded.compare)) updateCompare([...new Set([...state.compare, ...decoded.compare.map(canonicalProductId).filter(id => ctx.byId.has(id))])].slice(0, 3));
       ctx.refreshTools();
       feedback('Backup merged.');
     } catch {
