@@ -15,7 +15,7 @@
 }
 :root:is([data-theme="dark"], [data-theme="amoled"]) :is(.control, .sort-control select):hover { background: var(--hover); }
 :root:is([data-theme="dark"], [data-theme="amoled"]) :is(.filter-heading, .dialog-header, .price, .counter, .control[aria-pressed="true"], .category[aria-pressed="true"] .cat-count, .price-presets button[aria-pressed="true"], .quick button:hover, .feature-card:hover > span, .card-tools button:hover, .card-tools button[aria-pressed="true"], .active-filters button:hover, #voice-button[aria-pressed="true"]) { color: #211a10; background: var(--yellow); }
-:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.logo, .feature-panel, dialog) { box-shadow: 5px 5px #100e0b; }
+:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.feature-panel, dialog) { box-shadow: 5px 5px #100e0b; }
 :root:is([data-theme="dark"], [data-theme="amoled"]) .card-image { background: #191612; }
 :root:is([data-theme="dark"], [data-theme="amoled"]) :is(.quick button, .active-filters button, .facet-options input, .price-presets button, .card-tools button) { border-color: var(--edge); }
 :root:is([data-theme="dark"], [data-theme="amoled"]) .card-tools button:not(:hover):not([aria-pressed="true"]) { border-color: transparent; }

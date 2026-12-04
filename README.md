@@ -1,4 +1,4 @@
-# Eyili H&S Product Catalogue
+# Eyili Home and Style Product Catalogue
 
 A static catalogue for phones, tablets, and desktops. Each record corresponds to one original image in [Images](Images/), including images that present overlapping products. Prices are the amounts printed on the artwork in Sri Lankan rupees. The catalogue marks brands that could not be identified and lists both prices when the artwork shows two variants.
 

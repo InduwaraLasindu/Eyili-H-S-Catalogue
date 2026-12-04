@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Eyili H&S Product Catalogue",
-  "short_name": "Eyili Catalogue",
-  "description": "Browse and compare Eyili H&S products.",
+  "name": "Eyili Home and Style Product Catalogue",
+  "short_name": "Eyili Home and Style",
+  "description": "Browse and compare Eyili Home and Style products.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

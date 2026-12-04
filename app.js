@@ -1,10 +1,10 @@
-import { createScreensaver } from './screensaver.js?v=20261204-10';
-import { createToolsUI } from './tools-ui.js?v=20261204-10';
-import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-10';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-10';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-10';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-10';
-import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261204-10';
+import { createScreensaver } from './screensaver.js?v=20261204-11';
+import { createToolsUI } from './tools-ui.js?v=20261204-11';
+import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-11';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-11';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-11';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-11';
+import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261204-11';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -591,7 +591,7 @@ async function share(product) {
   const url = sharedUrl(product);
   try {
     if (navigator.share) {
-      await navigator.share({ title: product ? byId.get(product).name : 'Eyili H&S catalogue', url: url.href });
+      await navigator.share({ title: product ? byId.get(product).name : 'Eyili Home and Style catalogue', url: url.href });
       return;
     }
     await navigator.clipboard.writeText(url.href);
@@ -607,7 +607,7 @@ async function share(product) {
 
 function openCatalogueQr() {
   openDialog('catalogue-qr', 'Catalogue QR code',
-    '<section class="catalogue-qr"><img src="./catalogue-qr.png" width="492" height="492" alt="QR code for the Eyili H&amp;S catalogue">'
+    '<section class="catalogue-qr"><img src="./catalogue-qr.png" width="492" height="492" alt="QR code for the Eyili Home and Style catalogue">'
     + '<p>Scan with your phone camera to open the catalogue.</p><a href="' + catalogueUrl + '">Open the catalogue</a>'
     + '<input id="qr-link" class="qr-link" type="url" value="' + catalogueUrl + '" aria-label="Catalogue link" readonly hidden>'
     + '<p id="qr-feedback" class="tool-help" role="status" hidden></p></section>',
@@ -931,7 +931,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-10');
+    const response = await fetch('./catalogue.json?v=20261204-11');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');

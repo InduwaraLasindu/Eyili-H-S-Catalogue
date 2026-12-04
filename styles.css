@@ -38,10 +38,10 @@ h1, h2, h3, p { margin: 0; }
 svg { width: 1.22rem; height: 1.22rem; display: block; }
 .site-header { border-bottom: var(--border); background: var(--surface); }
 .header-inner, .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.header-inner { min-height: 76px; padding-block: 11px; }
+.header-inner { min-height: 76px; flex-wrap: wrap; padding-block: 11px; }
 .wordmark { display: inline-flex; gap: 12px; align-items: center; text-decoration: none; flex: none; }
-.logo { display: grid; grid-auto-flow: column; align-items: center; justify-content: center; width: 46px; height: 46px; background: var(--red); border: var(--border); color: white; font: 800 1.85rem/1 var(--display); box-shadow: 3px 3px var(--ink); letter-spacing: -.07em; }
-.logo span { color: var(--yellow); }
+.brand-logo { display: block; flex: none; height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: contain; }
+.logo { width: clamp(4rem, 5.25vw, 5.25rem); }
 .wordmark strong { display: block; font: 800 1.35rem/1 var(--display); letter-spacing: -.03em; }
 .wordmark small { display: block; margin-top: 5px; font-size: .61rem; font-weight: 800; letter-spacing: .12em; }
 .header-tools { display: flex; align-items: center; gap: 12px; }
@@ -236,7 +236,7 @@ dialog[data-kind="settings"], dialog[data-kind="filters"] { max-width: 490px; }
   .shell { width: calc(100% - 32px); }
   .header-inner { min-height: 62px; gap: 7px; }
   .header-tools { gap: 5px; }
-  .logo { width: 37px; height: 37px; font-size: 1.5rem; }
+  .logo { width: 3.65rem; }
   .wordmark { gap: 7px; }
   .wordmark strong { font-size: 1.07rem; }
   .wordmark small { font-size: .51rem; letter-spacing: .06em; }
