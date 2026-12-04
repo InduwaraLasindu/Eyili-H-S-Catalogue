@@ -1,9 +1,9 @@
-import { createScreensaver } from './screensaver.js?v=20261204-5';
-import { createToolsUI } from './tools-ui.js?v=20261204-5';
-import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-5';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-5';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-5';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-5';
+import { createScreensaver } from './screensaver.js?v=20261204-6';
+import { createToolsUI } from './tools-ui.js?v=20261204-6';
+import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-6';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-6';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-6';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-6';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -52,7 +52,7 @@ const themeCycle = { light: 'dark', dark: 'amoled', amoled: 'light' };
 const languages = { 'en-US': 'English (US)', 'en-LK': 'English (Sri Lanka)', 'en-GB': 'English (UK)', 'si-LK': 'Sinhala', 'ta-LK': 'Tamil' };
 const parameters = new URLSearchParams(location.search);
 const preferences = readLocal('preferences', {});
-const screensaverDelays = { '0': 'Off', '1': '1 minute', '3': '3 minutes', '5': '5 minutes', '10': '10 minutes' };
+const screensaverDelays = { '0': 'Off', '1': '1 minute', '5': '5 minutes', '10': '10 minutes' };
 const toolPrefs = { ...toolDefaults, ...readLocal('tools', {}) };
 let workspace = sanitizeWorkspace(readLocal('workspace', {}));
 if (['all', 'any', 'exact'].includes(parameters.get('mode'))) toolPrefs.searchMode = parameters.get('mode');
@@ -84,7 +84,7 @@ const state = {
   page: 1,
   view: ['list', 'table'].includes(preferences.view) ? preferences.view : 'grid',
   density: preferences.density === 'compact' ? 'compact' : 'comfortable',
-  screensaverMinutes: Object.hasOwn(screensaverDelays, preferences.screensaverMinutes) ? String(preferences.screensaverMinutes) : '3',
+  screensaverMinutes: Object.hasOwn(screensaverDelays, preferences.screensaverMinutes) ? String(preferences.screensaverMinutes) : '5',
   lang: Object.hasOwn(languages, preferences.lang) ? preferences.lang : 'en-US',
   limit: [12, 24, 48].includes(toolPrefs.batch) ? toolPrefs.batch : step
 };
@@ -325,9 +325,14 @@ function renderResultList() {
     + '</button></td><td>' + escape(product.brand || '—') + '</td><td>' + price(product)
     + '</td><td><div class="card-tools">' + productTools(product) + '</div></td></tr>' : card;
   const markup = groups.length ? groups.map(key => header(key, table) + visible.filter(product => product.category === key).map(template).join('')).join('') : visible.map(template).join('');
-  $('result-grid').innerHTML = table && visible.length
+  const grid = $('result-grid');
+  grid.innerHTML = table && visible.length
     ? '<div class="product-table-wrap" tabindex="0" aria-label="Products table"><table class="catalogue-table"><thead><tr><th scope="col">Product</th><th scope="col">Brand</th><th scope="col">Price</th><th scope="col">Actions</th></tr></thead><tbody>' + markup + '</tbody></table></div>'
     : markup;
+  if (visible.length && !toolPrefs.calmMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const animation of grid.getAnimations()) animation.cancel();
+    grid.animate([{ opacity: .9 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+  }
   $('group-links').hidden = groups.length <= 1;
   $('group-links').innerHTML = groups.map(key => '<a href="#group-' + key + '">' + escape(categories[key]) + '</a>').join('');
 }
@@ -897,7 +902,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-5');
+    const response = await fetch('./catalogue.json?v=20261204-6');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');

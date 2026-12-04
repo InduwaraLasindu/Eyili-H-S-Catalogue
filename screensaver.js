@@ -1,5 +1,5 @@
-const slideDuration = 6500;
-const fadeDuration = 660;
+const slideDuration = 10000;
+const galleryMotion = 820;
 const clockFormat = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
 });
@@ -16,7 +16,12 @@ export function createScreensaver({
   const seconds = find('[data-saver-seconds]');
   const dateLabel = find('[data-saver-date]');
   const stage = find('.saver-stage');
-  const template = find('template');
+  const gallery = find('.saver-gallery');
+  const card = find('.saver-card');
+  const categoryLabel = find('[data-saver-category]');
+  const nameLabel = find('[data-saver-name]');
+  const brandLabel = find('[data-saver-brand]');
+  const priceLabel = find('[data-saver-price]');
   const controls = find('.saver-controls');
   const pauseButton = find('[data-saver="pause"]');
   const progress = find('.saver-progress');
@@ -32,8 +37,15 @@ export function createScreensaver({
   let clockTimer;
   let slideTimer;
   let idleTimer;
+  let retireTimer;
+  let swipeStart;
+  let swiped = false;
   let lastActivity = Date.now();
-  let nextImage;
+  const covers = new Map();
+
+  function allowsMotion() {
+    return !reducedMotion.matches && document.documentElement.dataset.calmMotion !== 'true';
+  }
 
   function updateClock() {
     const now = new Date();
@@ -49,70 +61,83 @@ export function createScreensaver({
     if (dialog.open && !document.hidden) clockTimer = setTimeout(updateClock, 1008 - now.getMilliseconds());
   }
 
-  function preloadNext() {
-    if (document.hidden || paused || !showImages() || products.length < 2) return;
-    const url = imageUrl(products[(position + 1) % products.length]);
-    if (nextImage?.getAttribute('src') === url) return;
-    nextImage = new Image();
-    nextImage.fetchPriority = 'low';
-    nextImage.src = url;
+  function createCover(product, offset) {
+    const figure = document.createElement('figure');
+    figure.className = 'saver-art';
+    figure.dataset.slot = offset;
+    const image = new Image(440, 440);
+    image.alt = '';
+    image.decoding = 'async';
+    image.fetchPriority = offset === 0 ? 'high' : 'low';
+    image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+    image.src = imageUrl(product);
+    figure.append(image);
+    return figure;
   }
 
-  function crossfade(previous, image) {
-    if (!previous || !previous.animate || document.hidden || reducedMotion.matches || document.documentElement.dataset.calmMotion === 'true') return;
-
-    previous.classList.replace('saver-card', 'saver-outgoing');
-    previous.setAttribute('aria-hidden', 'true');
-    previous.inert = true;
-    stage.append(previous);
-
-    let started = false;
-    let imageTimer;
-    const fade = () => {
-      if (started || !previous.isConnected) return;
-      started = true;
-      clearTimeout(imageTimer);
-      previous.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: fadeDuration, easing: 'cubic-bezier(.32, 0, .28, 1)', fill: 'forwards'
-      }).finished.then(() => previous.remove(), () => previous.remove());
-    };
-
-    if (image.hasAttribute('src') && !image.complete && typeof image.decode === 'function') {
-      // Let the incoming thumbnail become ready without blocking the slideshow.
-      imageTimer = setTimeout(fade, 260);
-      image.decode().then(fade, fade);
-    } else fade();
+  function renderGallery(direction) {
+    gallery.hidden = !showImages();
+    if (gallery.hidden) return;
+    clearTimeout(retireTimer);
+    const animate = direction && allowsMotion();
+    const slots = new Map();
+    // Nearest products take priority when the list wraps onto itself.
+    for (const offset of [0, -1, 1, -2, 2]) {
+      const index = (position + offset + products.length * 2) % products.length;
+      const product = products[index];
+      if (slots.has(product.id)) continue;
+      slots.set(product.id, offset);
+      if (covers.has(product.id)) continue;
+      const start = animate ? 3 * direction : offset;
+      const cover = createCover(product, start);
+      covers.set(product.id, cover);
+      gallery.append(cover);
+    }
+    // Establish entering positions before changing the slots in one update.
+    if (animate) gallery.getBoundingClientRect();
+    const retiring = [];
+    for (const [id, cover] of covers) {
+      if (slots.has(id)) {
+        cover.dataset.slot = slots.get(id);
+      } else if (animate && Math.abs(Number(cover.dataset.slot)) < 3) {
+        cover.dataset.slot = -3 * direction;
+        retiring.push(id);
+      } else {
+        cover.remove();
+        covers.delete(id);
+      }
+    }
+    if (retiring.length) retireTimer = setTimeout(() => {
+      for (const id of retiring) {
+        covers.get(id).remove();
+        covers.delete(id);
+      }
+    }, galleryMotion);
   }
 
-  function showProduct(announce = false) {
+  function showProduct(announce = false, direction = 0) {
     const product = products[position];
     if (!product) {
-      stage.replaceChildren();
       stage.hidden = true;
       controls.hidden = true;
       return;
     }
     stage.hidden = false;
     controls.hidden = false;
-    const panel = template.content.cloneNode(true);
-    const artwork = panel.querySelector('.saver-art');
-    const image = artwork.querySelector('img');
-    panel.querySelector('[data-saver-category]').textContent = category(product);
-    panel.querySelector('[data-saver-name]').textContent = product.name;
-    const brand = panel.querySelector('[data-saver-brand]');
-    brand.hidden = !product.brand;
-    brand.textContent = product.brand || '';
-    panel.querySelector('[data-saver-price]').textContent = price(product);
+    categoryLabel.textContent = category(product);
+    nameLabel.textContent = product.name;
+    brandLabel.hidden = !product.brand;
+    brandLabel.textContent = product.brand || '';
+    priceLabel.textContent = price(product);
     indexLabel.textContent = (position + 1) + ' / ' + products.length;
-    if (showImages()) {
-      image.addEventListener('error', () => { artwork.hidden = true; }, { once: true });
-      image.src = imageUrl(product);
-    } else artwork.hidden = true;
-    const previous = stage.querySelector('.saver-card');
-    stage.replaceChildren(panel);
-    crossfade(previous, image);
+    renderGallery(direction);
+    if (direction && allowsMotion()) {
+      for (const animation of card.getAnimations()) animation.cancel();
+      card.animate([{ opacity: .45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 300, easing: 'cubic-bezier(.2,.65,.3,1)'
+      });
+    }
     if (announce) announcement.textContent = product.name + ', ' + price(product);
-    preloadNext();
   }
 
   function scheduleSlide() {
@@ -131,7 +156,7 @@ export function createScreensaver({
   function move(step, announce = false) {
     if (products.length < 2) return;
     position = (position + step + products.length) % products.length;
-    showProduct(announce);
+    showProduct(announce, step);
     scheduleSlide();
   }
 
@@ -184,6 +209,7 @@ export function createScreensaver({
   }
 
   dialog.addEventListener('click', event => {
+    if (swiped && gallery.contains(event.target)) { swiped = false; return; }
     const button = event.target.closest('[data-saver]');
     if (!button) {
       if (idleOpened) dialog.close();
@@ -197,7 +223,6 @@ export function createScreensaver({
         paused = !paused;
         pauseButton.textContent = paused ? 'Resume' : 'Pause';
         scheduleSlide();
-        preloadNext();
         break;
       case 'previous':
         move(-1, true);
@@ -214,6 +239,22 @@ export function createScreensaver({
     }
   });
 
+  gallery.addEventListener('pointerdown', event => {
+    swiped = false;
+    if (!event.isPrimary || event.pointerType === 'mouse') return;
+    swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  gallery.addEventListener('pointerup', event => {
+    if (swipeStart?.id !== event.pointerId) return;
+    const dx = event.clientX - swipeStart.x;
+    const dy = event.clientY - swipeStart.y;
+    swipeStart = undefined;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    swiped = true;
+    move(dx < 0 ? 1 : -1, true);
+  });
+  gallery.addEventListener('pointercancel', () => { swipeStart = undefined; });
+
   dialog.addEventListener('keydown', event => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
@@ -225,8 +266,11 @@ export function createScreensaver({
     if (dialog.open) return;
     clearTimeout(clockTimer);
     clearTimeout(slideTimer);
-    stage.replaceChildren();
-    nextImage = undefined;
+    clearTimeout(retireTimer);
+    gallery.replaceChildren();
+    covers.clear();
+    swipeStart = undefined;
+    swiped = false;
     resetIdle();
   });
 
@@ -239,7 +283,6 @@ export function createScreensaver({
     } else {
       updateClock();
       scheduleSlide();
-      preloadNext();
     }
   });
 
