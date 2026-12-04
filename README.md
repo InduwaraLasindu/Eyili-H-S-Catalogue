@@ -6,9 +6,9 @@ A static catalogue for phones, tablets, and desktops. Each record corresponds to
 
 ## Catalogue tools
 
-Use **Tools** beside the product results for advanced search, filters, collections, accessibility, voice options, exports, and offline browsing. See the [120-feature plan and verification guide](FEATURES.md). The theme control switches between light and dark. **Catalogue settings** also supports System appearance.
+Use **Tools** beside the product results for advanced search, filters, collections, accessibility, voice options, exports, and offline browsing. See the [120-feature plan and verification guide](FEATURES.md). The theme control cycles through Light, Dark, and AMOLED Black. **Catalogue settings** also offers System appearance. Use the QR button in the header to scan, download, or copy the link to the public catalogue.
 
-Voice search considers alternate transcripts and catalogue terms. A recognized phrase such as “cattle under 2k” can be searched as “kettle under 2k.” The Voice panel allows reviewing the text and disabling sound-alike correction.
+Voice search combines recognized phrases, ranks alternative transcripts against the catalogue, and handles spoken prices and measurements. For example, “cattle under two thousand rupees” can return kettles below Rs. 2,000. Partial transcripts are offered for review. The Voice panel allows reviewing results and disabling sound-alike correction.
 
 ## Run locally
 

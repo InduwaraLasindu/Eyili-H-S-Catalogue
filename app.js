@@ -1,8 +1,8 @@
-import { createToolsUI } from './tools-ui.js?v=20261204-2';
-import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-2';
-import { voiceCandidates } from './voice.js?v=20261204-2';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-2';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-2';
+import { createToolsUI } from './tools-ui.js?v=20261204-3';
+import { bands, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261204-3';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261204-3';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261204-3';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261204-3';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -21,7 +21,11 @@ const icons = {
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8Z"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
   grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
-  down: '<path d="M12 4v15m-6-6 6 6 6-6"/>'
+  down: '<path d="M12 4v15m-6-6 6 6 6-6"/>',
+  qr: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-3m-4 0v-3m7-4h-1"/><path d="M6 6h1m10 0h1M6 17h1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
+  moon: '<path d="M20.8 15.1A8.7 8.7 0 0 1 8.9 3.2a9 9 0 1 0 11.9 11.9Z"/>',
+  amoled: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9.5 18.5h5"/><circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none"/>' 
 };
 
 function icon(key) {
@@ -39,6 +43,10 @@ function saveLocal(key, value) {
   catch { /* Continue in this tab when storage is unavailable. */ }
 }
 const sorts = Object.keys(sortLabels);
+const catalogueUrl = 'https://induwaralasindu.github.io/Eyili-H-S-Catalogue/';
+const themeOptions = { system: 'System', light: 'Light', dark: 'Dark', amoled: 'AMOLED Black' };
+const themeColors = { light: '#f2eddf', dark: '#211e19', amoled: '#000000' };
+const themeCycle = { light: 'dark', dark: 'amoled', amoled: 'light' };
 const languages = { 'en-US': 'English (US)', 'en-LK': 'English (Sri Lanka)', 'en-GB': 'English (UK)', 'si-LK': 'Sinhala', 'ta-LK': 'Tamil' };
 const parameters = new URLSearchParams(location.search);
 const preferences = readLocal('preferences', {});
@@ -88,6 +96,7 @@ let toastTimer;
 let recognition;
 let voiceOptions = [];
 let lastVoiceQuery = '';
+let voiceScopeFallback = false;
 const voiceSettings = toolPrefs;
 const themeMedia = matchMedia('(prefers-color-scheme: dark)');
 let themeChoice = 'system';
@@ -372,6 +381,9 @@ function render() {
       ? 'The maximum price must be at least the minimum price.'
       : state.savedOnly && !state.saved.size ? 'Tap the heart on any product to save it here.' : 'Try a shorter search or remove a filter.';
     empty.innerHTML = `<h3>${state.savedOnly && !state.saved.size ? 'Your shortlist is empty' : 'No products match'}</h3><p>${message}</p><button type="button" class="control" data-action="show-all">Show all products</button>`;
+    if (voiceScopeFallback && state.query === lastVoiceQuery) {
+      empty.innerHTML = '<h3>No products match these filters</h3><p>The catalogue has matches for this voice search.</p><button type="button" class="control" data-action="voice-all">Search across the catalogue</button>';
+    }
   }
   renderPagination();
   syncButtons();
@@ -465,15 +477,16 @@ function openDetail(product) {
 function openComparison() { toolsUI.openComparison(); }
 
 function updateTheme(choice = themeChoice) {
-  themeChoice = ['light', 'dark', 'system'].includes(choice) ? choice : 'system';
-  const dark = themeChoice === 'dark' || (themeChoice === 'system' && themeMedia.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeChoice = Object.hasOwn(themeOptions, choice) ? choice : 'system';
+  const effective = themeChoice === 'system' ? (themeMedia.matches ? 'dark' : 'light') : themeChoice;
+  document.documentElement.dataset.theme = effective;
   const control = document.querySelector('[data-action="theme"]');
-  control.textContent = dark ? '☀' : '☾';
-  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  const next = themeCycle[effective];
+  control.innerHTML = icon({ light: 'sun', dark: 'moon', amoled: 'amoled' }[next]);
+  const label = 'Switch to ' + { light: 'light mode', dark: 'dark mode', amoled: 'AMOLED Black' }[next];
   control.setAttribute('aria-label', label);
   control.title = label;
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#211e19' : '#f2eddf';
+  document.querySelector('meta[name="theme-color"]').content = themeColors[effective];
   try { localStorage.setItem('eyili:theme', themeChoice); }
   catch { /* Keep the choice for this tab. */ }
 }
@@ -482,7 +495,7 @@ themeMedia.addEventListener('change', () => { if (themeChoice === 'system') upda
 function openSettings() {
   openDialog('settings', 'Catalogue settings', `
     <div class="settings-form">
-      <label>Theme <select data-setting="theme">${Object.entries({system:'System',light:'Light',dark:'Dark'}).map(([key, name]) => selectedOption(key, name, themeChoice)).join('')}</select></label>
+      <label>Theme <select data-setting="theme" aria-label="Theme">${Object.entries(themeOptions).map(([key, name]) => selectedOption(key, name, themeChoice)).join('')}</select></label>
       <label>Product view <select data-setting="view">${selectedOption('grid', 'Grid', state.view)}${selectedOption('list', 'List', state.view)}${selectedOption('table', 'Table', state.view)}</select></label>
       <label>Grid spacing <select data-setting="density">${selectedOption('comfortable', 'Comfortable', state.density)}${selectedOption('compact', 'Compact', state.density)}</select></label>
       <label>Voice language <select data-setting="lang">${Object.entries(languages).map(([value, title]) => selectedOption(value, title, state.lang)).join('')}</select></label>
@@ -555,20 +568,62 @@ async function share(product) {
   }
 }
 
+function openCatalogueQr() {
+  openDialog('catalogue-qr', 'Catalogue QR code',
+    '<section class="catalogue-qr"><img src="./catalogue-qr.png" width="492" height="492" alt="QR code for the Eyili H&amp;S catalogue">'
+    + '<p>Scan with your phone camera to open the catalogue.</p><a href="' + catalogueUrl + '">Open the catalogue</a>'
+    + '<input id="qr-link" class="qr-link" type="url" value="' + catalogueUrl + '" aria-label="Catalogue link" readonly hidden>'
+    + '<p id="qr-feedback" class="tool-help" role="status" hidden></p></section>',
+    '<a class="control" href="./catalogue-qr.png" download="eyili-catalogue-qr.png">Download QR</a>'
+    + '<button type="button" class="control" data-action="copy-catalogue-url">Copy link</button>'
+  );
+}
+
+async function copyCatalogueUrl() {
+  try {
+    await navigator.clipboard.writeText(catalogueUrl);
+    const feedback = $('qr-feedback');
+    if (feedback) { feedback.hidden = false; feedback.textContent = 'Catalogue link copied.'; }
+  } catch {
+    const field = $('qr-link');
+    if (field) { field.hidden = false; field.focus(); field.select(); }
+  }
+}
+
 function voiceStatus(message) {
   $('voice-status').textContent = message;
   $('voice-status').hidden = !message;
 }
 
+const voiceControl = action => document.querySelector('[data-action="' + action + '"]');
+const voiceErrors = {
+  'not-allowed': 'Microphone permission was denied. Allow it in your browser and try again.',
+  'service-not-allowed': 'This browser has disabled speech recognition. Try keyboard dictation or type your search.',
+  'audio-capture': 'No working microphone was found. Check your input device or use keyboard dictation.',
+  network: 'The speech service could not connect. Try again, or use keyboard dictation in the search box.',
+  'language-not-supported': 'Your browser could not recognize the selected language. Try another voice language.',
+  'start-timeout': 'The microphone did not start. Check for a permission prompt or try again.',
+  'start-failed': 'Voice search could not start. Try again or use keyboard dictation.',
+  'no-match': 'The browser could not make out those words. Try a product name or a shorter phrase.',
+  'no-speech': 'No speech was detected. Try again and wait for the listening prompt.',
+  timeout: 'Voice search did not finish. Try a shorter phrase.'
+};
+
+function voiceMatchOptions() {
+  return { mode: toolPrefs.searchMode, personal: toolPrefs.personalSearch ? workspace.notes : {} };
+}
+
 function applyVoiceResult(query, choice) {
   const value = query.trim().slice(0, 200);
-  if (!value) return;
+  if (!value) { voiceStatus('Enter the product or details you want to search for.'); return; }
   if (dialog.open && dialog.dataset.kind === 'voice-review') dialog.close();
   lastVoiceQuery = value;
+  voiceScopeFallback = searchProducts(catalogue, planSearch(value), voiceMatchOptions())
+    .some(({ product }) => !workspace.hidden.includes(product.id));
   applyQuery(value, true);
-  if (choice && choice.raw.toLowerCase() !== value.toLowerCase()) {
-    voiceStatus('Heard “' + choice.raw + '”. Searched for “' + value + '”.');
-  } else voiceStatus('Heard “' + value + '”.');
+  const interpreted = choice && choice.raw.toLowerCase() !== value.toLowerCase();
+  const count = results.length + (results.length === 1 ? ' product.' : ' products.');
+  voiceStatus((interpreted ? 'Heard “' + choice.raw + '”. Searched for “' + value + '”.' : 'Heard “' + value + '”.') + ' ' + count);
   if (voiceSettings.speak && window.speechSynthesis && window.SpeechSynthesisUtterance) {
     speechSynthesis.cancel();
     const speech = new SpeechSynthesisUtterance(results.length + ' products found.');
@@ -580,90 +635,76 @@ function applyVoiceResult(query, choice) {
 function reviewVoice() {
   if (!voiceOptions.length) return;
   openDialog('voice-review', 'Review voice search',
-    '<div class="voice-review"><label>Recognition alternatives<select id="voice-alternative">'
+    '<div class="voice-review"><label>Recognition alternatives<select id="voice-alternative" aria-label="Recognition alternatives">'
     + voiceOptions.map((entry, index) => selectedOption(String(index), entry.query + ' · ' + entry.count + ' catalogue matches', '0')).join('')
     + '</select></label><label>Search text<input id="voice-edit" maxlength="200" value="' + escape(voiceOptions[0].query) + '"></label></div>',
-    '<button type="button" class="control" data-action="close">Close</button><button type="button" class="control action-button" data-action="apply-voice">Search</button>'
+    '<button type="button" class="control" data-action="retry-voice">Try again</button><button type="button" class="control action-button" data-action="apply-voice">Search</button>'
   );
 }
 
+function onVoiceComplete({ final, interim, reason }) {
+  recognition = null;
+  $('voice-button').setAttribute('aria-pressed', 'false');
+  $('voice-button').setAttribute('aria-label', 'Voice search');
+  voiceControl('cancel-voice').hidden = true;
+  if (reason === 'cancelled') { voiceStatus('Voice search cancelled.'); return; }
+
+  const incomplete = Boolean(interim);
+  const transcripts = incomplete
+    ? [{ transcript: [final[0]?.transcript, interim].filter(Boolean).join(' ') }, ...final]
+    : final;
+  voiceOptions = voiceCandidates(transcripts, catalogue, voiceSettings.correction, voiceMatchOptions());
+  if (!voiceOptions.length && transcripts[0]?.transcript?.trim()) {
+    const raw = transcripts[0].transcript.trim().slice(0, 200);
+    voiceOptions = [{ query: raw, raw, count: 0 }];
+  }
+
+  voiceControl('retry-voice').hidden = false;
+  voiceControl('voice-keyboard').hidden = false;
+  voiceControl('voice-language').hidden = reason !== 'language-not-supported';
+  if (!voiceOptions.length) {
+    voiceStatus(voiceErrors[reason] || 'The browser’s voice service stopped. Try again or use keyboard dictation.');
+    return;
+  }
+
+  voiceControl('review-voice').hidden = false;
+  const best = voiceOptions[0];
+  if (voiceSettings.review || incomplete || !best.count) {
+    voiceStatus(incomplete ? 'Only part of that was recognized. Check the text before searching.'
+      : best.count ? 'Review or edit the transcript before searching.'
+        : 'No catalogue products clearly match this transcript. Try a shorter phrase or edit the text.');
+    reviewVoice();
+  } else {
+    voiceControl('retry-voice').hidden = true;
+    voiceControl('voice-keyboard').hidden = true;
+    applyVoiceResult(best.query, best);
+  }
+}
+
 function startVoice() {
+  if (!ready) { voiceStatus('The catalogue is still loading. Try voice search again in a moment.'); return; }
+  if (recognition) { recognition.stop(); return; }
+  if (dialog.open && dialog.dataset.kind === 'voice-review') dialog.close();
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Speech) {
-    voiceStatus('Voice search is unavailable in this browser. Type your search or use your keyboard’s microphone.');
+  if (!Speech || !window.isSecureContext) {
+    voiceStatus('Voice search is unavailable in this browser. Use keyboard dictation or type your search.');
+    voiceControl('voice-keyboard').hidden = false;
     queryInput.focus();
     return;
   }
-  if (recognition) {
-    try { recognition.stop(); } catch { /* It may already be stopping. */ }
+  for (const action of ['review-voice', 'retry-voice', 'voice-keyboard', 'voice-language']) voiceControl(action).hidden = true;
+  try {
+    recognition = createSpeechSession(Speech, {
+      language: state.lang, seconds: voiceSettings.seconds, onStatus: voiceStatus, onComplete: onVoiceComplete
+    });
+  } catch {
+    onVoiceComplete({ final: [], interim: '', reason: 'start-failed' });
     return;
   }
-  const speech = new Speech();
-  recognition = speech;
-  speech.lang = state.lang;
-  speech.interimResults = true;
-  speech.maxAlternatives = 5;
-  const mic = $('voice-button');
-  const cancel = document.querySelector('[data-action="cancel-voice"]');
-  const review = document.querySelector('[data-action="review-voice"]');
-  mic.setAttribute('aria-pressed', 'true');
-  mic.setAttribute('aria-label', 'Stop listening and use transcript');
-  cancel.hidden = false;
-  review.hidden = true;
-  let finished = false;
-  let cancelled = false;
-  let outcome = '';
-  voiceStatus('Listening… Tap the microphone again to finish.');
-  const cleanup = () => {
-    if (recognition !== speech) return;
-    clearTimeout(timer);
-    recognition = null;
-    mic.setAttribute('aria-pressed', 'false');
-    mic.setAttribute('aria-label', 'Voice search');
-    cancel.hidden = true;
-    if (outcome) voiceStatus(outcome);
-    else if (!finished) voiceStatus('No speech was detected. Try again or type your search.');
-  };
-  const timer = setTimeout(() => {
-    try { speech.stop(); } catch { /* End may already be in progress. */ }
-  }, voiceSettings.seconds * 1000);
-  cancel.onclick = () => {
-    cancelled = true;
-    outcome = 'Voice search cancelled.';
-    try { speech.abort(); } finally { cleanup(); }
-  };
-  speech.onresult = event => {
-    if (cancelled || recognition !== speech) return;
-    const heard = event.results[event.resultIndex ?? 0];
-    if (heard.isFinal === false) {
-      voiceStatus('Listening… “' + heard[0].transcript.trim() + '”');
-      return;
-    }
-    const alternatives = Array.from(heard);
-    voiceOptions = voiceCandidates(alternatives, catalogue, voiceSettings.correction);
-    if (!voiceOptions.length) return;
-    finished = true;
-    review.hidden = false;
-    if (voiceSettings.review) {
-      voiceStatus('Review or edit the transcript before searching.');
-      reviewVoice();
-    } else applyVoiceResult(voiceOptions[0].query, voiceOptions[0]);
-  };
-  speech.onerror = event => {
-    if (cancelled || recognition !== speech) return;
-    outcome = ['not-allowed', 'service-not-allowed'].includes(event.error)
-      ? 'Microphone access is unavailable. Allow it in your browser or type your search.'
-      : event.error === 'language-not-supported' ? 'Try another voice language in Catalogue settings.'
-        : event.error === 'no-speech' ? 'No speech was detected. Try again or type your search.'
-          : 'Voice search could not complete. Try typing your search.';
-    cleanup();
-  };
-  speech.onend = cleanup;
-  try { speech.start(); }
-  catch {
-    outcome = 'Voice search could not start. Try typing your search.';
-    cleanup();
-  }
+  $('voice-button').setAttribute('aria-pressed', 'true');
+  $('voice-button').setAttribute('aria-label', 'Stop listening and use transcript');
+  voiceControl('cancel-voice').hidden = false;
+  recognition.start();
 }
 
 function toggleProduct(id, key) {
@@ -687,7 +728,18 @@ function toggleProduct(id, key) {
 }
 
 const actions = {
-  theme: () => updateTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
+  theme: () => updateTheme(themeCycle[document.documentElement.dataset.theme]),
+  'catalogue-qr': openCatalogueQr,
+  'copy-catalogue-url': copyCatalogueUrl,
+  'cancel-voice': () => recognition?.cancel(),
+  'retry-voice': startVoice,
+  'voice-keyboard': () => queryInput.focus(),
+  'voice-language': openSettings,
+  'voice-all': () => {
+    clearScopes();
+    clearFilters();
+    applyQuery(lastVoiceQuery, true, false);
+  },
   'review-voice': reviewVoice,
   'apply-voice': () => applyVoiceResult($('voice-edit').value, voiceOptions[Number($('voice-alternative').value)]),
   'clear-search': () => { applyQuery(''); queryInput.focus(); },
@@ -721,8 +773,8 @@ document.addEventListener('click', event => {
   if (data.action === 'voice') return startVoice();
   if (data.action === 'retry') return loadCatalogue();
   if (data.action === 'theme') return actions.theme();
-  if (!ready) return;
-  if (toolsUI.click(button)) return;
+  if (!ready && !['catalogue-qr', 'copy-catalogue-url', 'close'].includes(data.action)) return;
+  if (ready && toolsUI.click(button)) return;
   if (data.action) return actions[data.action]?.();
   if (data.page) {
     state.page = Number(data.page);
@@ -830,7 +882,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261204-2');
+    const response = await fetch('./catalogue.json?v=20261204-3');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');

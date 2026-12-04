@@ -8,12 +8,12 @@
   <title>Eyili H&amp;S — Product Catalogue</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23d72b20' d='M0 0h48v48H0z'/%3E%3Cpath fill='%23fff9ef' d='M10 9h25v7H18v5h14v7H18v5h17v7H10z'/%3E%3C/svg%3E">
   <link rel="preload" href="./assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="./theme.js?v=20261204-2"></script>
-  <link rel="stylesheet" href="./styles.css?v=20261204-2">
-  <link rel="stylesheet" href="./theme.css?v=20261204-2">
-  <link rel="stylesheet" href="./enhanced.css?v=20261204-2">
+  <script src="./theme.js?v=20261204-3"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261204-3">
+  <link rel="stylesheet" href="./theme.css?v=20261204-3">
+  <link rel="stylesheet" href="./enhanced.css?v=20261204-3">
   <link rel="manifest" href="./manifest.webmanifest">
-  <script src="./app.js?v=20261204-2" type="module"></script>
+  <script src="./app.js?v=20261204-3" type="module"></script>
 </head>
 <body>
   <a class="skip" href="#browse">Skip to products</a>
@@ -31,6 +31,7 @@
         <button class="control header-button" data-action="compare" aria-label="Compare products">
           <span data-icon="compare"></span><span class="header-label">Compare</span><span id="compare-count" class="counter">0</span>
         </button>
+        <button class="control icon-control qr-trigger" data-action="catalogue-qr" aria-label="Show catalogue QR code" aria-haspopup="dialog" title="Catalogue QR code"><span data-icon="qr"></span></button>
         <button class="control icon-control" data-action="settings" aria-label="Catalogue settings" title="Catalogue settings"><span data-icon="settings"></span></button>
       </nav>
     </div>
@@ -46,7 +47,7 @@
           <span class="search-icon" data-icon="search"></span>
           <input id="search-input" list="search-suggestions" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Try “kettle” or “USB fan”">
           <button class="clear-search icon-control" type="button" data-action="clear-search" aria-label="Clear search" hidden><span data-icon="close"></span></button>
-          <button id="voice-button" type="button" data-action="voice" aria-label="Voice search" aria-pressed="false" title="Voice search"><span data-icon="mic"></span></button>
+          <button id="voice-button" type="button" aria-describedby="voice-status" data-action="voice" aria-label="Voice search" aria-pressed="false" title="Voice search"><span data-icon="mic"></span></button>
           <button class="search-submit" type="submit"><span>Search</span><span data-icon="arrow"></span></button>
         </form>
         <datalist id="search-suggestions"></datalist>
@@ -54,6 +55,9 @@
         <div class="voice-controls">
           <button type="button" class="control" data-action="cancel-voice" hidden>Cancel listening</button>
           <button type="button" class="control" data-action="review-voice" hidden>Review transcript</button>
+          <button type="button" class="control" data-action="retry-voice" hidden>Try voice again</button>
+          <button type="button" class="control" data-action="voice-keyboard" hidden>Use keyboard</button>
+          <button type="button" class="control" data-action="voice-language" hidden>Voice language</button>
         </div>
         <div class="quick" aria-label="Suggested searches">
           <span>TRY</span>

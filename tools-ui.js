@@ -1,5 +1,5 @@
-import { createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261204-2';
-import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261204-2';
+import { createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261204-3';
+import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261204-3';
 
 const tabs = ['Search', 'Filters', 'Discover', 'Lists', 'View', 'Voice', 'Data', 'Help'];
 const searchModes = { all: 'All words and related terms', any: 'Any word', exact: 'Exact words' };
@@ -161,8 +161,8 @@ export function createToolsUI(ctx) {
       + controls(button('Start voice search', 'start-voice')
         + button('Search last voice query', 'repeat-voice', '', !ctx.lastVoiceQuery)
         + button('Voice language', 'settings'))
-    ) + group('Example commands', controls(['kettle', 'kettle under 2k', 'blue water bottle'].map(query => button(query, 'example', query)).join(''))
-      + '<small>Tap the microphone again to finish speaking. Say a product name, feature, or price limit.</small>');
+    ) + group('Example commands', controls(['kettle', 'kettle under two thousand rupees', 'one point eight litre kettle', 'blue water bottle'].map(query => button(query, 'example', query)).join(''))
+      + '<small>Tap the microphone again to finish. You can review the transcript or switch to keyboard dictation.</small>');
   }
 
   function dataPanel() {

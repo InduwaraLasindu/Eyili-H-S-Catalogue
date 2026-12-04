@@ -1,4 +1,4 @@
-:root[data-theme="dark"] {
+:root:is([data-theme="dark"], [data-theme="amoled"]) {
   color-scheme: dark;
   --paper: #211e19;
   --surface: #2c2821;
@@ -13,13 +13,13 @@
   --blue: #a6bdff;
   --hover: #3c3428;
 }
-:root[data-theme="dark"] :is(.control, .sort-control select):hover { background: var(--hover); }
-:root[data-theme="dark"] :is(.filter-heading, .dialog-header, .price, .counter, .control[aria-pressed="true"], .category[aria-pressed="true"] .cat-count, .price-presets button[aria-pressed="true"], .quick button:hover, .feature-card:hover > span, .card-tools button:hover, .card-tools button[aria-pressed="true"], .active-filters button:hover, #voice-button[aria-pressed="true"]) { color: #211a10; background: var(--yellow); }
-:root[data-theme="dark"] :is(.logo, .feature-panel, dialog) { box-shadow: 5px 5px #100e0b; }
-:root[data-theme="dark"] .card-image { background: #191612; }
-:root[data-theme="dark"] :is(.quick button, .active-filters button, .facet-options input, .price-presets button, .card-tools button) { border-color: var(--edge); }
-:root[data-theme="dark"] .card-tools button:not(:hover):not([aria-pressed="true"]) { border-color: transparent; }
-:root[data-theme="dark"] .toast { background: #f7eddb; color: #211a13; }
+:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.control, .sort-control select):hover { background: var(--hover); }
+:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.filter-heading, .dialog-header, .price, .counter, .control[aria-pressed="true"], .category[aria-pressed="true"] .cat-count, .price-presets button[aria-pressed="true"], .quick button:hover, .feature-card:hover > span, .card-tools button:hover, .card-tools button[aria-pressed="true"], .active-filters button:hover, #voice-button[aria-pressed="true"]) { color: #211a10; background: var(--yellow); }
+:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.logo, .feature-panel, dialog) { box-shadow: 5px 5px #100e0b; }
+:root:is([data-theme="dark"], [data-theme="amoled"]) .card-image { background: #191612; }
+:root:is([data-theme="dark"], [data-theme="amoled"]) :is(.quick button, .active-filters button, .facet-options input, .price-presets button, .card-tools button) { border-color: var(--edge); }
+:root:is([data-theme="dark"], [data-theme="amoled"]) .card-tools button:not(:hover):not([aria-pressed="true"]) { border-color: transparent; }
+:root:is([data-theme="dark"], [data-theme="amoled"]) .toast { background: #f7eddb; color: #211a13; }
 .browse-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-end; }
 .theme-button { margin-bottom: 2px; font-size: 1.3rem; }
 .voice-status + .voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
@@ -33,3 +33,27 @@
 }
 
 .voice-controls:not(:has(button:not([hidden]))) { display: none; }
+
+:root[data-theme="amoled"] {
+  --paper: #000;
+  --surface: #0b0b0b;
+  --ink: #f5f2ec;
+  --muted: #c5c0b8;
+  --rule: #716e66;
+  --edge: #a39e93;
+  --border: 2px solid var(--edge);
+  --hover: #20201d;
+  --shadow: 3px 3px 0 #21211f;
+}
+:root[data-theme="amoled"] :is(.card-image, .site-header, footer) { background: #000; }
+:root[data-theme="amoled"] .feature-panel { background: repeating-linear-gradient(135deg, #10183b 0 18px, #151e47 18px 36px); }
+:root[data-theme="amoled"] dialog::backdrop { background: #000c; }
+dialog[data-kind="catalogue-qr"] { max-width: 440px; }
+.catalogue-qr { display: grid; gap: .7rem; justify-items: center; text-align: center; }
+.catalogue-qr img { width: min(100%, 280px, 42dvh); height: auto; background: #fff; image-rendering: pixelated; }
+.catalogue-qr a { font-weight: 750; }
+.qr-link { width: 100%; min-height: 44px; border: var(--border); background: var(--surface); padding: 7px; }
+@media (max-width: 360px) {
+  .header-inner { flex-wrap: wrap; }
+  .wordmark small { display: none; }
+}
