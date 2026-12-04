@@ -1,11 +1,12 @@
-const release = '20261204-6';
+const release = '20261204-7';
 const shellName = 'eyili-catalogue-shell-' + release;
 const photosName = 'eyili-catalogue-photos-v1';
 const shellPaths = [
   './', './index.html', './styles.css', './theme.css', './enhanced.css', './theme.js', './app.js',
   './search.js', './voice.js', './tools-ui.js', './catalogue-tools.js', './offline.js',
   './catalogue.config.js', './catalogue.json', './assets/bricolage.woff2', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png', './catalogue-qr.png', './screensaver.js', './screensaver.css'
+  './icon-192.png', './icon-512.png', './catalogue-qr.png', './screensaver.js', './screensaver.css',
+  './assets/screensaver-backdrop.webp'
 ];
 const scope = new URL('./', self.location.href);
 const shellUrls = new Set(shellPaths.map(path => {

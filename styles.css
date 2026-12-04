@@ -62,7 +62,11 @@ svg { width: 1.22rem; height: 1.22rem; display: block; }
 h1 { font: 800 clamp(3rem, 6.5vw, 6.3rem)/.93 var(--display); letter-spacing: -.067em; }
 h1 > span { text-decoration: underline; text-decoration-color: var(--yellow); text-underline-offset: .105em; text-decoration-thickness: .091em; text-decoration-skip-ink: none; }
 .period { color: var(--red); }
-.intro { margin: 24px 0; max-width: 490px; color: var(--muted); font-size: clamp(.94rem, 1.25vw, 1.07rem); line-height: 1.65; }
+.hero-intro { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-block: 24px; }
+.intro { max-width: 490px; color: var(--muted); font-size: clamp(.94rem, 1.25vw, 1.07rem); line-height: 1.65; }
+.control.hero-facebook { flex: none; background: #2543a6; color: #fff; text-decoration: none; box-shadow: var(--shadow); }
+:root .hero-intro a.control.hero-facebook:hover { background: #1b327f; }
+.hero-facebook svg { width: 1rem; height: 1rem; }
 .search { display: flex; align-items: stretch; min-height: 61px; background: var(--surface); border: var(--border); box-shadow: var(--shadow); }
 .search-icon { margin-left: 14px; align-self: center; }
 .search input { flex: 1; width: 0; min-width: 0; padding: 0 9px; border: 0; background: transparent; font-size: 1rem; outline-offset: -3px; }
@@ -241,7 +245,8 @@ dialog[data-kind="settings"], dialog[data-kind="filters"] { max-width: 490px; }
   .hero { display: block; padding: 33px 0 30px; }
   .hero-visual { display: none; }
   h1 { font-size: clamp(2.75rem, 10.8vw, 4.3rem); }
-  .intro { margin: 18px 0; line-height: 1.5; }
+  .hero-intro { flex-wrap: wrap; margin-block: 18px; }
+  .intro { flex: 1 1 13rem; line-height: 1.5; }
   .search { min-height: 55px; }
   .search .search-submit { padding-inline: 10px; }
   .search-submit [data-icon] { display: none; }
