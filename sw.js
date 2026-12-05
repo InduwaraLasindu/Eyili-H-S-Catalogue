@@ -1,4 +1,4 @@
-const release = '20261205-2';
+const release = '20261205-3';
 const shellName = 'eyili-catalogue-shell-' + release;
 const photosName = 'eyili-catalogue-photos-v1';
 const shellPaths = [
