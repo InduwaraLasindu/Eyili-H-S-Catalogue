@@ -1,10 +1,10 @@
-import { createScreensaver } from './screensaver.js?v=20261205-3';
-import { createToolsUI } from './tools-ui.js?v=20261205-3';
-import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261205-3';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261205-3';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261205-3';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261205-3';
-import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261205-3';
+import { createScreensaver } from './screensaver.js?v=20261205-4';
+import { createToolsUI } from './tools-ui.js?v=20261205-4';
+import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261205-4';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261205-4';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261205-4';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261205-4';
+import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261205-4';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -931,7 +931,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261205-3');
+    const response = await fetch('./catalogue.json?v=20261205-4');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');

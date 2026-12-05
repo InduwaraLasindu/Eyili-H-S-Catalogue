@@ -3,7 +3,7 @@ const refreshInterval = 5 * 60 * 1000;
 const retryInterval = 2 * 60 * 1000;
 
 async function preciseOffset(signal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(4200)]);
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(8500)]);
   let best;
   for (let attempt = 0; attempt < 3 && !deadline.aborted; attempt++) {
     const start = performance.now();
@@ -23,45 +23,57 @@ async function preciseOffset(signal) {
       break;
     }
   }
-  return best?.offset;
+  if (best) return { offset: best.offset, uncertainty: best.delay / 2 + 1 };
+}
+
+function narrowTimeRange(range, stamp, start, received) {
+  if (!range) return;
+  const lower = Math.max(range.lower, stamp - received);
+  const upper = Math.min(range.upper, stamp + 1000 - start);
+  if (lower <= upper) return { lower, upper };
 }
 
 async function hostOffset(signal) {
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(2800)]);
   const url = new URL('./sw.js', location.href);
   const nonce = Math.random().toString(36).slice(2);
-  let lower = -Infinity;
-  let upper = Infinity;
+  let responseClock = { lower: -Infinity, upper: Infinity };
+  let cachedClock = responseClock;
+  let firstStamp;
+  let dateChanges = false;
 
-  for (let attempt = 0; attempt < 7 && !deadline.aborted; attempt++) {
+  for (let attempt = 0; attempt < 11 && !deadline.aborted; attempt++) {
     url.searchParams.set('clock', nonce + '-' + attempt);
     const start = performance.now();
     try {
       const response = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: deadline });
       const received = performance.now();
       const stamp = Date.parse(response.headers.get('Date'));
-      if (!response.ok || !Number.isFinite(stamp) || Number(response.headers.get('Age')) > 0) break;
+      if (!response.ok || !Number.isFinite(stamp)) break;
+      const age = Number(response.headers.get('Age')) || 0;
 
-      // HTTP Date is rounded to a second. Intersect the clock ranges from multiple
-      // requests rather than assuming the server responded at the start of that second.
-      const earliest = Math.max(lower, stamp - received);
-      const latest = Math.min(upper, stamp + 1000 - start);
-      if (earliest <= latest) {
-        lower = earliest;
-        upper = latest;
-      }
-      if (upper - lower < 120) break;
-      await new Promise(resolve => setTimeout(resolve, 95));
+      // Some CDNs send the response time as Date. Others keep the original Date
+      // and advance Age. Check both against the observed second boundaries.
+      firstStamp ??= stamp;
+      dateChanges ||= stamp !== firstStamp;
+      responseClock = narrowTimeRange(responseClock, stamp, start, received);
+      cachedClock = narrowTimeRange(cachedClock, stamp + age * 1000, start, received);
+      if (!responseClock && !cachedClock) return;
+      const current = dateChanges ? responseClock ?? cachedClock : cachedClock;
+      if (current && current.upper - current.lower < 100) break;
+      await new Promise(resolve => setTimeout(resolve, 105));
     } catch {
       break;
     }
   }
-  return Number.isFinite(lower) && Number.isFinite(upper) ? (lower + upper) / 2 : undefined;
+  const range = dateChanges ? responseClock ?? cachedClock : cachedClock ?? responseClock;
+  if (range && Number.isFinite(range.lower)) {
+    return { offset: (range.lower + range.upper) / 2, uncertainty: (range.upper - range.lower) / 2 };
+  }
 }
 
 export function createDisplayClock(onCheck) {
-  let offset;
-  let quality = 0;
+  let calibration;
   let checkedAt = -Infinity;
   let checkedWallTime;
   let nextCheck = retryInterval;
@@ -75,26 +87,25 @@ export function createDisplayClock(onCheck) {
       shown = true;
       onCheck();
     };
-    const use = (sample, priority) => {
-      if (signal.aborted || sample === undefined || priority < quality) return;
-      offset = sample;
-      quality = priority;
+    const use = sample => {
+      if (signal.aborted || !sample) return;
+      const now = performance.now();
+      // Prefer the narrowest estimate while allowing for drift since the last sample.
+      if (calibration && sample.uncertainty > calibration.uncertainty + (now - calibration.at) * .00005) return;
+      calibration = { ...sample, at: now };
       show();
     };
 
     // Give a newly opened screen a short chance to join using network time.
-    if (offset !== undefined) show();
+    if (calibration) show();
     const fallback = setTimeout(() => { if (!shown) show(); }, 3000);
-    await Promise.all([
-      preciseOffset(signal).then(sample => use(sample, 2)),
-      hostOffset(signal).then(sample => use(sample, 1))
-    ]);
+    await Promise.all([preciseOffset(signal).then(use), hostOffset(signal).then(use)]);
     clearTimeout(fallback);
     if (signal.aborted) return;
     if (!shown) show();
     checkedAt = performance.now();
     checkedWallTime = Date.now();
-    nextCheck = quality ? refreshInterval : retryInterval;
+    nextCheck = calibration ? refreshInterval : retryInterval;
     timer = setTimeout(() => check(signal), nextCheck);
   }
 
@@ -110,10 +121,7 @@ export function createDisplayClock(onCheck) {
       timer = setTimeout(() => check(signal), remaining);
       onCheck();
     } else {
-      if (checkedWallTime !== undefined && !clockAdvancedNormally) {
-        quality = 0;
-        offset = undefined;
-      }
+      if (checkedWallTime !== undefined && !clockAdvancedNormally) calibration = undefined;
       check(signal);
     }
   }
@@ -124,5 +132,5 @@ export function createDisplayClock(onCheck) {
     clearTimeout(timer);
   }
 
-  return { now: () => offset === undefined ? Date.now() : performance.now() + offset, start, stop };
+  return { now: () => calibration ? performance.now() + calibration.offset : Date.now(), start, stop };
 }
