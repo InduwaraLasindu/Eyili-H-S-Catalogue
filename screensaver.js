@@ -1,4 +1,4 @@
-import { createDisplayClock } from './display-clock.js?v=20261205-4';
+import { createDisplayClock } from './display-clock.js?v=20261205-5';
 
 const slideDuration = 5000;
 const transitionDuration = 820;

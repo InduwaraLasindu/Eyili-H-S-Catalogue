@@ -2,13 +2,26 @@ const timeUrl = 'https://timeapi.io/api/Time/current/zone?timeZone=Etc%2FUTC';
 const refreshInterval = 5 * 60 * 1000;
 const retryInterval = 2 * 60 * 1000;
 
+async function withDeadline(signal, duration, read) {
+  if (signal.aborted) return;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timeout = setTimeout(abort, duration);
+  try {
+    return await read(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', abort);
+  }
+}
+
 async function preciseOffset(signal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(8500)]);
   let best;
-  for (let attempt = 0; attempt < 3 && !deadline.aborted; attempt++) {
+  for (let attempt = 0; attempt < 3 && !signal.aborted; attempt++) {
     const start = performance.now();
     try {
-      const response = await fetch(timeUrl, { signal: deadline, cache: 'no-store' });
+      const response = await fetch(timeUrl, { signal, cache: 'no-store' });
       const received = performance.now();
       if (!response.ok) break;
       const data = await response.json();
@@ -34,7 +47,6 @@ function narrowTimeRange(range, stamp, start, received) {
 }
 
 async function hostOffset(signal) {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(2800)]);
   const url = new URL('./sw.js', location.href);
   const nonce = Math.random().toString(36).slice(2);
   let responseClock = { lower: -Infinity, upper: Infinity };
@@ -42,11 +54,11 @@ async function hostOffset(signal) {
   let firstStamp;
   let dateChanges = false;
 
-  for (let attempt = 0; attempt < 11 && !deadline.aborted; attempt++) {
+  for (let attempt = 0; attempt < 11 && !signal.aborted; attempt++) {
     url.searchParams.set('clock', nonce + '-' + attempt);
     const start = performance.now();
     try {
-      const response = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: deadline });
+      const response = await fetch(url, { method: 'HEAD', cache: 'no-store', signal });
       const received = performance.now();
       const stamp = Date.parse(response.headers.get('Date'));
       if (!response.ok || !Number.isFinite(stamp)) break;
@@ -99,7 +111,10 @@ export function createDisplayClock(onCheck) {
     // Give a newly opened screen a short chance to join using network time.
     if (calibration) show();
     const fallback = setTimeout(() => { if (!shown) show(); }, 3000);
-    await Promise.all([preciseOffset(signal).then(use), hostOffset(signal).then(use)]);
+    await Promise.all([
+      withDeadline(signal, 8500, preciseOffset).then(use),
+      withDeadline(signal, 2800, hostOffset).then(use)
+    ]);
     clearTimeout(fallback);
     if (signal.aborted) return;
     if (!shown) show();
