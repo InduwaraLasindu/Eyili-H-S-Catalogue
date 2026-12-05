@@ -10,7 +10,9 @@ Use **Tools** beside the product results for advanced search, filters, collectio
 
 The header’s screensaver button opens the exhibition display, with one product at a time, a colour backdrop sampled from the artwork, and QR codes for the catalogue and Facebook. Slides change every five seconds. The clock shows Colombo time with seconds and AM/PM. The BMICH forecast is checked every ten seconds while the display is visible and fetched according to the provider’s cache lifetime. [MET Norway](https://api.met.no/) provides the forecast under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The display rounds temperatures and simplifies condition icons.
 
-The screensaver starts after five idle minutes by default. Change the delay or turn off automatic start in **Catalogue settings**. Swipe or press the arrow keys to change slides. Press **Esc** or select the **×** to return to browsing.
+The screensaver starts after five idle minutes by default. Change the delay or turn off automatic start in **Catalogue settings**. Press **Esc** or select the **×** to return to browsing.
+
+Open the same catalogue release on each display to share the product order and five-second transitions. Each screensaver calibrates its clock against [TimeAPI](https://timeapi.io/) and joins the current slide, including after returning from a hidden tab. If there is no network reading, the display uses its device clock until it can calibrate. Exact visible timing depends on the network, the browser, and the screen refresh rate.
 
 Voice search combines recognized phrases, ranks alternative transcripts against the catalogue, and handles spoken prices and measurements. For example, “cattle under two thousand rupees” can return kettles below Rs. 2,000. Partial transcripts are offered for review. The Voice panel allows reviewing results and disabling sound-alike correction.
 

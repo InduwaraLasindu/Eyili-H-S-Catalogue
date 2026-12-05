@@ -1,5 +1,5 @@
-import { canonicalProductId, createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261205-1';
-import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261205-1';
+import { canonicalProductId, createId, mergeWorkspaces, safeAmount, sanitizeWorkspace, toCSV } from './catalogue-tools.js?v=20261205-2';
+import { cachePhotos, clearPhotos, photoCount, registerOffline } from './offline.js?v=20261205-2';
 
 const tabs = ['Search', 'Filters', 'Discover', 'Lists', 'View', 'Voice', 'Data', 'Help'];
 const searchModes = { all: 'All words and related terms', any: 'Any word', exact: 'Exact words' };

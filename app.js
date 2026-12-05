@@ -1,10 +1,10 @@
-import { createScreensaver } from './screensaver.js?v=20261205-1';
-import { createToolsUI } from './tools-ui.js?v=20261205-1';
-import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261205-1';
-import { createSpeechSession, voiceCandidates } from './voice.js?v=20261205-1';
-import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261205-1';
-import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261205-1';
-import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261205-1';
+import { createScreensaver } from './screensaver.js?v=20261205-2';
+import { createToolsUI } from './tools-ui.js?v=20261205-2';
+import { bands, canonicalProductId, displayDefaults, filterDefaults, matchesAdvanced, readAdvanced, sanitizeWorkspace, sortLabels, sortRefinements, toolDefaults } from './catalogue-tools.js?v=20261205-2';
+import { createSpeechSession, voiceCandidates } from './voice.js?v=20261205-2';
+import { categories, originalBase, pricePresets, step } from './catalogue.config.js?v=20261205-2';
+import { explainMatch, facetKeys, facets, matchesFilters, normalize, planSearch, prepareProducts, searchProducts, sortMatches } from './search.js?v=20261205-2';
+import { bagName, packingBags, packingEnabled, productBagLabel, productBags } from './packing.js?v=20261205-2';
 
 const $ = id => document.getElementById(id);
 const escape = input => String(input).replace(/[&<>"']/g, char => ({
@@ -931,7 +931,7 @@ async function loadCatalogue() {
   $('result-count').textContent = 'Loading products…';
   $('empty').hidden = true;
   try {
-    const response = await fetch('./catalogue.json?v=20261205-1');
+    const response = await fetch('./catalogue.json?v=20261205-2');
     if (!response.ok) throw new Error(`Catalogue returned ${response.status}`);
     catalogue = prepareProducts(await response.json());
     $('sort').innerHTML = Object.entries(sortLabels).map(([key, name]) => selectedOption(key, name, state.sort)).join('');
@@ -1015,10 +1015,7 @@ const toolsUI = createToolsUI({
 
 const screensaver = createScreensaver({
   dialog: $('screensaver'),
-  getProducts: () => {
-    const hidden = new Set(workspace.hidden);
-    return catalogue.filter(product => !hidden.has(product.id)).sort((a, b) => a.rank - b.rank);
-  },
+  getProducts: () => [...catalogue].sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id)),
   getIdleDelay: () => Number(state.screensaverMinutes) * 60000,
   isBusy: () => !ready || dialog.open || Boolean(recognition),
   imageUrl: thumb,

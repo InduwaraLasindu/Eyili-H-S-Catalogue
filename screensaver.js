@@ -1,4 +1,7 @@
+import { createDisplayClock } from './display-clock.js?v=20261205-2';
+
 const slideDuration = 5000;
+const transitionDuration = 820;
 const weatherCheck = 10000;
 const weatherRetry = 5 * 60000;
 const weatherUrl = 'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=6.9017&lon=79.8734';
@@ -49,14 +52,10 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
   const motionOffsets = [[24, 4], [-18, 13], [10, -16]];
 
   let products = [];
-  let position = 0;
-  let transitionNumber = 0;
-  let artworkRequest = 0;
-  let nextArt;
-  let nextWash = 0;
+  const artwork = new Map();
+  let activeSlot;
+  let animations = [];
   let idleOpened = false;
-  let swipeStart;
-  let swiped = false;
   let lastActivity = Date.now();
   let clockTimer;
   let slideTimer;
@@ -66,12 +65,17 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
   let weatherSeries = [];
   let weatherExpires = 0;
 
+  const displayClock = createDisplayClock(() => {
+    updateClock();
+    scheduleSlide(true);
+  });
+
   function canAnimate() {
     return !reducedMotion.matches && document.documentElement.dataset.calmMotion !== 'true';
   }
 
   function updateClock() {
-    const now = new Date();
+    const now = new Date(displayClock.now());
     const parts = Object.fromEntries(clockFormat.formatToParts(now).map(({ type, value }) => [type, value]));
     hoursMinutes.textContent = parts.hour + ':' + parts.minute;
     seconds.textContent = parts.second;
@@ -136,95 +140,102 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
     weatherRequest = undefined;
   }
 
-  function preloadArt(product) {
+  function slideFor(slot) {
+    return products[slot % products.length];
+  }
+
+  function preload(slot) {
+    if (artwork.has(slot)) return;
+    const product = slideFor(slot);
     const image = new Image(440, 440);
     image.className = 'saver-art-image';
     image.alt = '';
     image.decoding = 'async';
     image.src = imageUrl(product);
-    return { id: product.id, image, ready: image.decode().then(() => true, () => false) };
+    const entry = { image, ready: false };
+    artwork.set(slot, entry);
+    image.decode().then(() => {
+      entry.ready = true;
+      if (!dialog.open || document.hidden || artwork.get(slot) !== entry) return;
+      const current = Math.floor(displayClock.now() / slideDuration);
+      if (slot === current || (slot === current - 1 && activeSlot === current && displayClock.now() % slideDuration < transitionDuration)) {
+        scheduleSlide(true);
+      }
+    }, () => { /* A failed image should not stop the shared schedule. */ });
   }
 
-  function paintBackdrop(image) {
-    const wash = washes[nextWash];
+  function paintBackdrop(wash, image) {
+    wash.style.opacity = image ? '.94' : '0';
+    if (!image) return;
     const context = wash.getContext('2d');
     if (!context) return;
     context.imageSmoothingQuality = 'high';
     context.clearRect(0, 0, wash.width, wash.height);
     context.drawImage(image, 0, 0, wash.width, wash.height);
-    washes[1 - nextWash].classList.remove('is-current');
-    wash.classList.add('is-current');
-    nextWash = 1 - nextWash;
   }
 
-  function showArtwork(image, product, direction) {
-    const previous = stage.querySelector('.is-current');
-    for (const child of stage.children) {
-      if (child !== previous) child.remove();
-    }
-    art.hidden = false;
-    caption.textContent = product.name;
-    image.classList.add('is-current');
-    stage.append(image);
-    paintBackdrop(image);
-    if (!canAnimate()) { previous?.remove(); return; }
+  function showSlide(slot, phase) {
+    for (const animation of animations) animation.cancel();
+    animations = [];
+    const incoming = artwork.get(slot);
+    const departing = artwork.get(slot - 1);
+    const image = incoming?.ready ? incoming.image : null;
+    const motion = image && canAnimate();
+    const previous = motion && phase < transitionDuration && departing?.ready ? departing.image : null;
+    art.hidden = !image;
+    caption.textContent = image ? slideFor(slot).name : '';
+    previous?.classList.remove('is-current');
+    image?.classList.add('is-current');
+    stage.replaceChildren(...[previous, image].filter(Boolean));
+    paintBackdrop(washes[0], previous);
+    paintBackdrop(washes[1], image);
+    if (!motion) return;
 
-    const [x, y] = motionOffsets[transitionNumber++ % motionOffsets.length];
-    const offsetX = x * direction;
-    if (previous) {
-      const start = getComputedStyle(previous).transform;
-      previous.classList.remove('is-current');
-      for (const animation of previous.getAnimations()) animation.cancel();
-      const leaving = previous.animate([
-        { transform: start, opacity: 1 },
-        { transform: 'translate(' + -offsetX * .48 + 'px,' + -y * .45 + 'px) scale(1.01)', opacity: 0 }
-      ], { duration: 730, easing: 'ease-out', fill: 'both' });
-      leaving.finished.then(() => previous.remove(), () => previous.remove());
-      image.animate([
-        { transform: 'translate(' + offsetX + 'px,' + y + 'px) scale(.95)', opacity: 0, offset: 0, easing: 'ease-out' },
-        { transform: 'scale(1.025)', opacity: 1, offset: .095, easing: 'ease-out' },
-        { transform: 'scale(1)', opacity: 1, offset: .154 },
-        { transform: 'scale(1.038)', opacity: 1 }
-      ], { duration: slideDuration, fill: 'forwards' });
-      for (const animation of sweep.getAnimations()) animation.cancel();
-      sweep.animate([
+    const [x, y] = motionOffsets[slot % motionOffsets.length];
+    // Seek to the shared phase so newly opened or resumed screens join the same animation.
+    const play = (element, frames, duration, easing = 'linear') => {
+      const animation = element.animate(frames, { duration, easing, fill: 'both' });
+      animation.currentTime = Math.max(0, displayClock.now() - slot * slideDuration);
+      animations.push(animation);
+    };
+    play(image, [
+      { transform: 'translate(' + x + 'px,' + y + 'px) scale(.95)', opacity: 0, offset: 0, easing: 'ease-out' },
+      { transform: 'scale(1.025)', opacity: 1, offset: .095, easing: 'ease-out' },
+      { transform: 'scale(1)', opacity: 1, offset: .154 },
+      { transform: 'scale(1.038)', opacity: 1 }
+    ], slideDuration);
+    if (phase < transitionDuration) {
+      if (previous) {
+        play(previous, [
+          { transform: 'scale(1.038)', opacity: 1 },
+          { transform: 'translate(' + -x * .48 + 'px,' + -y * .45 + 'px) scale(1.01)', opacity: 0 }
+        ], 730, 'ease-out');
+        play(washes[0], [{ opacity: .94 }, { opacity: 0 }], 760, 'ease-out');
+      }
+      play(washes[1], [{ opacity: 0 }, { opacity: .94 }], 760, 'ease-out');
+      play(sweep, [
         { transform: 'translateX(' + (x < 0 ? 37 : -37) + '%)', opacity: 0 },
         { opacity: .11, offset: .48 },
         { transform: 'translateX(' + (x < 0 ? -37 : 37) + '%)', opacity: 0 }
-      ], { duration: 820, easing: 'ease-out' });
-    } else {
-      image.animate([
-        { transform: 'scale(1)', opacity: .6 },
-        { transform: 'scale(1.003)', opacity: 1, offset: .08 },
-        { transform: 'scale(1.038)', opacity: 1 }
-      ], { duration: slideDuration, fill: 'forwards' });
+      ], transitionDuration, 'ease-out');
     }
   }
 
-  function showProduct(direction = 1) {
-    const request = ++artworkRequest;
-    const product = products[position];
-    if (!product || !showImages()) return;
-    const currentArt = nextArt?.id === product.id ? nextArt : preloadArt(product);
-    if (products.length > 1) nextArt = preloadArt(products[(position + direction + products.length) % products.length]);
-    currentArt.ready.then(loaded => {
-      if (!dialog.open || artworkRequest !== request || !loaded) return;
-      showArtwork(currentArt.image, product, direction);
-    });
-  }
-
-  function scheduleSlide() {
+  function scheduleSlide(refresh = false) {
     clearTimeout(slideTimer);
-    if (dialog.open && !document.hidden && products.length > 1 && showImages()) {
-      slideTimer = setTimeout(() => move(1), slideDuration);
+    if (!dialog.open || document.hidden || !products.length || !showImages()) return;
+    const now = displayClock.now();
+    const slot = Math.floor(now / slideDuration);
+    const phase = now - slot * slideDuration;
+    if (slot !== activeSlot || refresh) {
+      activeSlot = slot;
+      preload(slot);
+      if (phase < transitionDuration) preload(slot - 1);
+      preload(slot + 1);
+      for (const key of artwork.keys()) if (key < slot - 1 || key > slot + 1) artwork.delete(key);
+      showSlide(slot, phase);
     }
-  }
-
-  function move(step) {
-    if (products.length < 2 || !showImages()) return;
-    position = (position + step + products.length) % products.length;
-    showProduct(step);
-    scheduleSlide();
+    slideTimer = setTimeout(scheduleSlide, Math.max(1, Math.ceil(slideDuration - phase)));
   }
 
   function open(fromIdle = false) {
@@ -232,14 +243,11 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
     clearTimeout(idleTimer);
     idleTimer = undefined;
     products = getProducts();
-    position = 0;
-    transitionNumber = 0;
     idleOpened = fromIdle;
     dialog.showModal();
     updateClock();
     checkWeather();
-    showProduct();
-    scheduleSlide();
+    displayClock.start();
   }
 
   function scheduleIdle(wait = getIdleDelay()) {
@@ -273,45 +281,22 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
   }
 
   dialog.addEventListener('click', event => {
-    if (swiped && art.contains(event.target)) { swiped = false; return; }
     if (event.target.closest('[data-saver="close"]') || (idleOpened && !event.target.closest('a'))) dialog.close();
   });
-  dialog.addEventListener('keydown', event => {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      move(event.key === 'ArrowLeft' ? -1 : 1);
-    }
-  });
-  art.addEventListener('pointerdown', event => {
-    swiped = false;
-    if (event.isPrimary && event.pointerType !== 'mouse') {
-      swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    }
-  });
-  art.addEventListener('pointerup', event => {
-    if (swipeStart?.id !== event.pointerId) return;
-    const dx = event.clientX - swipeStart.x;
-    const dy = event.clientY - swipeStart.y;
-    swipeStart = undefined;
-    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    swiped = true;
-    move(dx < 0 ? 1 : -1);
-  });
-  art.addEventListener('pointercancel', () => { swipeStart = undefined; });
 
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     clearTimeout(clockTimer);
     clearTimeout(slideTimer);
     stopWeather();
-    artworkRequest++;
-    nextArt = undefined;
+    displayClock.stop();
+    for (const animation of animations) animation.cancel();
+    animations = [];
+    artwork.clear();
+    activeSlot = undefined;
     stage.replaceChildren();
     art.hidden = true;
-    for (const wash of washes) wash.classList.remove('is-current');
-    for (const animation of sweep.getAnimations()) animation.cancel();
-    swipeStart = undefined;
-    swiped = false;
+    for (const wash of washes) wash.style.opacity = '0';
     resetIdle();
   });
 
@@ -321,12 +306,15 @@ export function createScreensaver({ dialog, getProducts, getIdleDelay, isBusy, i
       clearTimeout(clockTimer);
       clearTimeout(slideTimer);
       stopWeather();
+      displayClock.stop();
     } else {
       updateClock();
       checkWeather();
-      scheduleSlide();
+      displayClock.start();
     }
   });
+
+  reducedMotion.addEventListener('change', () => scheduleSlide(true));
 
   return { open, resetIdle, isOpen: () => dialog.open };
 }
